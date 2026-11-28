@@ -71,7 +71,24 @@ test.describe('laptop', () => {
     await page.locator('#timeline').hover();
     await page.keyboard.press('k');
     expect(await page.evaluate(() => window.sada.project.tracks[0].clips.length)).toBe(2);
+    expect(await page.evaluate(() => document.body.innerText.includes('null'))).toBe(false);
     await page.screenshot({ path: 'test-results/laptop.png' });
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('phone guide', () => {
+  test.use({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  test('tools guide: every tab with its tools, icons and download links', async ({ page, request }) => {
+    const errors = await openApp(page);
+    await page.locator('#homeBtn').click(); await page.locator('#home [data-home="settings"]').click();
+    await page.locator('dialog [data-action="guide"]').click();
+    await expect(page.locator('dialog [data-guide-tab]')).toHaveCount(8);
+    expect(await page.locator('dialog [data-guide-tool] svg').count()).toBeGreaterThan(60);
+    await expect(page.locator('dialog [data-guide-tool="split"]')).toContainText('تقسيم');
+    expect(await page.evaluate(() => document.body.innerText.includes('null'))).toBe(false);
+    await page.screenshot({ path: 'test-results/guide-phone.png' });
+    for (const ext of ['pdf', 'docx']) { const href = await page.locator(`dialog .guide-dl a[href$="${ext}"]`).getAttribute('href'); const r = await request.get(new URL(href, page.url()).href); expect(r.status()).toBe(200); }
     expect(errors).toEqual([]);
   });
 });

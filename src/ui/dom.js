@@ -63,7 +63,7 @@ export function dialog({ title, body, actions = [{ label: 'تم', value: true, p
     const okBtn = iso && primary ? h('button', { class: 'icon-btn dlg-ok', type: 'button', 'aria-label': 'اعتماد', title: 'اعتماد (✓)', onclick: () => run(primary) }, icon('Check', 24)) : null;
     d.append(
       h('header', {}, xBtn, h('h2', {}, title), okBtn),
-      iso && pv?.hero ? h('div', { class: 'iso-hero' }, pv.hero) : null,
+      iso && pv?.hero ? h('div', { class: 'iso-hero' }, pv.hero) : '',
       h('div', { class: 'dlg-body' }, content),
       h('footer', { class: actions.length === 2 ? 'two' : '' }, ...actions.map((a) => h('button', { type: 'button', class: 'btn' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : ''), 'data-value': String(a.value), onclick: () => (a === cancelA && iso ? cancel() : run(a)) }, a.primary ? icon('Check', 20) : (a.value === false || a.value === null) && !a.danger ? icon('X', 20) : null, a.label))),
     );

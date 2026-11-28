@@ -15,6 +15,7 @@ import { TABS, TOOL_INDEX } from './ui/toolmap.js';
 import { applyUI, onUIChange, uiMode } from './ui/layout.js';
 import { setupHome, goFullscreen } from './ui/home.js';
 import { setupDesktop, keyMap, comboOf } from './ui/desktop.js';
+import { setupGuide } from './ui/guide.js';
 
 const modules = import.meta.glob('./tools/phase*.js', { eager: true });
 
@@ -187,6 +188,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // ---------- boot ----------
 setupHome(app);
 setupDesktop(app);
+setupGuide(app);
 onUIChange(() => { tl.layout(); renderCardsNow(); setTimeout(() => tl.fit(), 30); });
 async function boot() {
   renderTabs();
