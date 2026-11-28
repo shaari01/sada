@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openApp, tool, tab } from './util.js';
+import { openApp, tool, tab, newProject } from './util.js';
 import { encodeWAV } from '../../src/export/wav.js';
 
 function beats(bpm, seconds, freq, sr = 44100) {
@@ -9,7 +9,7 @@ function beats(bpm, seconds, freq, sr = 44100) {
 }
 test('phase 5: BPM detection, grid, match tempo and key', async ({ page }) => {
   const errors = await openApp(page);
-  await page.locator('#topActions [aria-label="المشاريع"]').click(); await page.locator('dialog .btn.primary').first().click();
+  await newProject(page);
   await page.setInputFiles('#fileInput', { name: 'song.wav', mimeType: 'audio/wav', buffer: beats(120, 16, 220) });
   await page.waitForFunction(() => window.sada.project.tracks[0].clips.length);
   await tab(page, 'rhythm'); await tool(page, 'detectBpm');

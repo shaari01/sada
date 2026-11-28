@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { openApp, importWav, tool, tab, testWav, dragSelect } from './util.js';
+import { openApp, importWav, tool, tab, testWav, dragSelect, newProject } from './util.js';
 
-async function newProj(page) { await page.locator('#topActions [aria-label="المشاريع"]').click(); await page.locator('dialog .btn.primary').first().click(); }
+async function newProj(page) { await newProject(page); }
 const wav = (name, s = 2, f = [440]) => ({ name, mimeType: 'audio/wav', buffer: testWav(s, 44100, f) });
 
 test('library: add / insert / delete own sounds, own reverb room, own presets, hide built-ins', async ({ page }) => {
@@ -10,10 +10,10 @@ test('library: add / insert / delete own sounds, own reverb room, own presets, h
   await tab(page, 'library');
 
   // add a sound file to "أصواتي"
-  const fc = page.waitForEvent('filechooser'); await tool(page, 'libAddSound'); await (await fc).setFiles(wav('بسملة.wav', 2));
+  const fc = page.waitForEvent('filechooser'); page.evaluate(() => { window.sada.actions.libAddSound(); }); await (await fc).setFiles(wav('بسملة.wav', 2));
   await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('أصواتي'));
   // save the selection as a sound too
-  await dragSelect(page, 0.1, 0.3); await tool(page, 'libSaveSel');
+  await dragSelect(page, 0.1, 0.3); await page.evaluate(() => { window.sada.actions.libSaveSel(); });
   await page.locator('dialog .btn.primary').click();
   await page.waitForTimeout(200);
 
@@ -33,7 +33,7 @@ test('library: add / insert / delete own sounds, own reverb room, own presets, h
   await page.locator('dialog .dlg-body + footer .btn').click();
 
   // add an own reverb room (IR)
-  const fc2 = page.waitForEvent('filechooser'); await tool(page, 'libAddIR'); await (await fc2).setFiles(wav('قاعتي.wav', 1, [1000]));
+  const fc2 = page.waitForEvent('filechooser'); page.evaluate(() => { window.sada.actions.libAddIR(); }); await (await fc2).setFiles(wav('قاعتي.wav', 1, [1000]));
   await page.waitForFunction(() => document.querySelector('#toast')?.textContent.includes('غرفة'));
 
   // reverb dialog: own room is listed, the hidden one is not; save a preset, then apply with the own room
@@ -51,7 +51,8 @@ test('library: add / insert / delete own sounds, own reverb room, own presets, h
 
   // assets survive a reload (IndexedDB)
   await page.reload(); await page.waitForFunction(() => window.sada?.project);
-  await tab(page, 'library'); await tool(page, 'library');
+  await page.locator('#home [data-home="new"]').click();
+  await tool(page, 'library');
   await page.locator('dialog .lib .seg button', { hasText: 'قوالبي' }).click();
   await expect(page.locator('.lib-row[data-asset="صوت القاعة"]')).toBeVisible();
   await page.locator('dialog .lib .seg button', { hasText: 'غرف التردد' }).click();

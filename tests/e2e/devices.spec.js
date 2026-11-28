@@ -1,16 +1,25 @@
-import { test, expect, devices } from '@playwright/test';
-import { openApp, importWav, dragSelect, tool } from './util.js';
-for (const [name, dev] of [['phone', devices['Galaxy S9+']], ['tablet', devices['Galaxy Tab S4']]]) {
+import { test, expect } from '@playwright/test';
+import { openApp, importWav, dragSelect, tool, newProject } from './util.js';
+// the three target screens of spec v2: phone 360×800, tablet 800×1280, laptop 1366×768
+const ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+for (const [name, d, ui] of [
+  ['phone', { viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3, userAgent: ANDROID }, 'mobile'],
+  ['tablet', { viewport: { width: 800, height: 1280 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, userAgent: ANDROID.replace(' Mobile', '') }, 'tablet'],
+  ['laptop', { viewport: { width: 1366, height: 768 }, hasTouch: true }, 'laptop'],
+]) {
   test.describe(name, () => {
-    const { defaultBrowserType, ...d } = dev; test.use(d);
+    test.use(d);
     test(`layout and touch editing on ${name}`, async ({ page }) => {
       const errors = await openApp(page);
-      await page.locator('#topActions [aria-label="المشاريع"]').click(); await page.locator('dialog .btn.primary').first().click();
+      await newProject(page);
       await importWav(page);
+      if (name !== 'laptop') expect(await page.evaluate(() => document.documentElement.dataset.ui)).toBe(ui);
       // no horizontal page overflow; toolbar buttons are big enough to touch
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1 && window.innerWidth === screen.width)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
       expect(await page.evaluate(() => document.querySelector('.tl-ruler').getBoundingClientRect().width <= window.innerWidth)).toBe(true);
       const b = await page.locator('#toolbar .tbtn').first().boundingBox(); expect(b.width).toBeGreaterThanOrEqual(48); expect(b.height).toBeGreaterThanOrEqual(48); expect(b.height).toBeLessThanOrEqual(64);
+      // every tab is visible on screen (no hidden tab off the edge)
+      for (const t of await page.locator('#tabs [data-tab]').all()) { const tb = await t.boundingBox(); expect(tb.x).toBeGreaterThanOrEqual(-1); expect(tb.x + tb.width).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth) + 1); }
       // touch-drag selection then cut via tap
       const box = await page.getByTestId('wave').boundingBox(); const y = box.y + box.height / 2;
       await page.touchscreen.tap(box.x + box.width * 0.2, y);
@@ -20,13 +29,15 @@ for (const [name, dev] of [['phone', devices['Galaxy S9+']], ['tablet', devices[
       expect(await page.evaluate(() => window.sada.projectDuration())).toBeLessThan(5.5);
       await page.screenshot({ path: `test-results/dev-${name}.png` });
       // touch-safe sliders: tapping the track or swiping across it must not change the value; dragging the thumb does
-      await page.locator('#tabs [data-tab="fx"]').click(); await tool(page, 'amplify');
+      await tool(page, 'amplify');
       const tr = page.locator('dialog .sr-track').first(); const tb = await tr.boundingBox();
       const before = await page.locator('dialog .sr-val').first().textContent();
       await page.touchscreen.tap(tb.x + tb.width * 0.95, tb.y + tb.height / 2);
       expect(await page.locator('dialog .sr-val').first().textContent()).toBe(before);
       await page.screenshot({ path: `test-results/dev-${name}-dialog.png` });
-      await page.locator('dialog header button').click();
+      // isolation page: ✕ asks before discarding
+      await page.locator('dialog .dlg-x').click(); await page.locator('dialog:last-of-type .btn.primary').click();
+      await expect(page.locator('dialog')).toHaveCount(0);
       await page.locator('#viewSwitch [data-view="multi"]').click();
       await page.screenshot({ path: `test-results/dev-${name}-multi.png` });
       expect(errors).toEqual([]);

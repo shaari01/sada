@@ -4,6 +4,8 @@ import { chainFor, REVERBS, EQ_PRESETS, EQ_BANDS } from '../audio/effects.js';
 import { runDSP } from '../dsp/client.js';
 import { peakOf, gainPCM, reversePCM, pcmDuration } from '../core/pcm.js';
 import { newTrack, newClip, getTrack, trackEnd, projectDuration } from '../core/project.js';
+import { renderMix } from '../core/mix.js';
+import { autoPan, stereoWidth } from '../dsp/space.js';
 import { uid } from '../core/ids.js';
 import { dialog, h, slider, segmented, toast, progressDlg, download, fmtTime, confirmDlg } from '../ui/dom.js';
 import { registerFormat, registerEncoder, encode, safeName, FORMATS } from './export.js';
@@ -25,6 +27,8 @@ export function setup(app) {
     switch (spec.type) {
       case 'normalize': return gainPCM(pcm, normalizeGain(pcm, spec.db));
       case 'reverse': return reversePCM(pcm);
+      case 'width': return stereoWidth(pcm, spec.width);
+      case 'autopan': return autoPan(pcm, spec);
       case 'denoise': { const ch = await runDSP('denoise', { channels: pcm.channels, sampleRate: pcm.sampleRate, strength: spec.strength }, { onProgress: onP }); return { sampleRate: pcm.sampleRate, channels: ch }; }
       case 'hum': { const ch = await runDSP('hum', { channels: pcm.channels, sampleRate: pcm.sampleRate, freq: spec.freq }); return { sampleRate: pcm.sampleRate, channels: ch }; }
       case 'reverb': if (String(spec.preset).startsWith('u:')) { const a = getAsset(spec.preset.slice(2)); spec = a ? { ...spec, ir: a.pcm } : { ...spec, preset: 'hall' }; } // fallthrough
@@ -32,6 +36,8 @@ export function setup(app) {
     }
   }
   app.runEffect = runEffect;
+  app.effectDialog = (...a) => effectDialog(...a);
+  app.visibleBuiltins = (...a) => visible(...a);
   /** generic effect dialog with live preview of (up to) the first 10 s */
   /** built-in choices the user has not hidden (never empty) */
   const visible = (fx, entries) => { const v = entries.filter(([k]) => !isHidden(fx + ':' + k)); return v.length ? v : entries.slice(0, 1); };
@@ -57,14 +63,6 @@ export function setup(app) {
     const seg = segmented(opts.map(([k, v]) => ({ value: k, label: v.label })), pre, (v) => { pre = v; use(v); });
     return effectDialog('ضاغط (Compressor)', 'يقرّب الأصوات العالية والمنخفضة من بعضها فيصبح الصوت أوضح وأثبت.', [seg, th, ra, mk], () => ({ type: 'comp', threshold: th.get(), ratio: ra.get(), makeup: mk.get() }), null,
       { fx: 'comp', setSpec: (p) => { th.set(p.threshold); ra.set(p.ratio); mk.set(p.makeup); seg.set(null); } });
-  };
-  A.eq = () => {
-    let pre = 'clear'; const bands = EQ_BANDS.map((f) => slider({ label: f >= 1000 ? f / 1000 + ' ك.هرتز' : f + ' هرتز', min: -12, max: 12, step: 0.5, value: 0, fmt: (v) => (v > 0 ? '+' : '') + v }));
-    const custom = h('div', { hidden: true }, ...bands);
-    const opts = visible('eq', Object.entries(EQ_PRESETS)); if (!opts.some(([k]) => k === pre)) pre = opts[0][0];
-    const seg = segmented([...opts.map(([k, v]) => ({ value: k, label: v.label })), { value: 'custom', label: 'يدوي' }], pre, (v) => { pre = v; custom.hidden = v !== 'custom'; });
-    return effectDialog('معادل الصوت', null, [seg, custom], () => ({ type: 'eq', preset: pre, gains: bands.map((b) => b.get()) }), 'معادل الصوت',
-      { fx: 'eq', setSpec: (p) => { pre = EQ_PRESETS[p.preset] || p.preset === 'custom' ? p.preset : 'custom'; (p.gains || []).forEach((g, i) => bands[i]?.set(g)); seg.set(pre); custom.hidden = pre !== 'custom'; } });
   };
   A.echo = () => { const t = slider({ label: 'زمن الصدى', min: 0.05, max: 1.5, step: 0.01, value: 0.35, fmt: (v) => v.toFixed(2) + ' ث' }), fb = slider({ label: 'التكرار', min: 0, max: 0.85, step: 0.01, value: 0.4, fmt: (v) => Math.round(v * 100) + '%' }), mx = slider({ label: 'قوة الصدى', min: 0, max: 1, step: 0.01, value: 0.4, fmt: (v) => Math.round(v * 100) + '%' }); return effectDialog('صدى (Echo)', 'تكرار الصوت بعد زمن محدد.', [t, fb, mx], () => ({ type: 'echo', time: t.get(), feedback: fb.get(), mix: mx.get() }), null, { fx: 'echo', setSpec: (p) => { t.set(p.time); fb.set(p.feedback); mx.set(p.mix); } }); };
   A.reverb = () => {
@@ -113,27 +111,52 @@ export function setup(app) {
   // ---------- song separation ----------
   A.separate = async () => {
     const tr = app.track; const end = trackEnd(tr); if (!end) return toast('المسار فارغ');
-    const mobile = /Android|Mobi/i.test(navigator.userAgent);
+    const mobile = document.documentElement.dataset.ui === 'mobile' || /Android|Mobi/i.test(navigator.userAgent);
+    const r0 = app.range();
+    let parts = 2;
     const body = h('div', {},
-      h('p', {}, 'يفصل المسار النشط إلى أربعة مسارات: الصوت البشري، والطبول، والباص، والبقية. ويُكتم المسار الأصلي.'),
-      h('p', { class: 'note' }, '⚠️ هذا فصل «تقريبي» بطرق المعالجة الكلاسيكية (فصل الإيقاعي عن اللحني، ومركز الاستريو)، يعمل بلا إنترنت. يعمل جيدًا في الأغاني التي صوت المغني فيها في المنتصف، لكنه أقل نقاءً من الذكاء الاصطناعي.'),
-      h('p', { class: 'note' }, 'للحصول على فصل احترافي: استخدم Demucs على اللابتوب (الطريقة في ملف DEMUCS.md في المستودع)، ثم «استيراد مسارات مفصولة».'),
-      mobile && end > 240 ? h('p', { style: { color: 'var(--danger)' } }, 'الأغنية طويلة على الجوال: قد يستغرق دقائق أو يتوقف لنفاد الذاكرة. يُفضّل تحديد جزء أو استخدام اللابتوب.') : null);
+      segmented([{ value: 2, label: 'المغني + الموسيقى' }, { value: 4, label: 'المغني، الطبول، الباص، البقية' }], parts, (v) => (parts = v)),
+      h('p', { class: 'note' }, 'يُكتم المسار الأصلي وتظهر المسارات المفصولة تحته. بعد الفصل استخدم «المغني والموسيقى» لضبط مستوى كل منهما.'),
+      h('p', { class: 'note' }, '⚠️ فصل «تقريبي» بالمعالجة الكلاسيكية يعمل بلا إنترنت، وأقل نقاءً من الذكاء الاصطناعي. للفصل الاحترافي: Demucs على اللابتوب ثم «استيراد مفصولة».'),
+      mobile && r0.b - r0.a > 90 ? h('p', { style: { color: 'var(--danger)' } }, `الجزء طويل على الجوال (${Math.round(r0.b - r0.a)} ث): حدّد جزءًا أقصر من دقيقة ونصف، أو افصل على اللابتوب، حتى لا يتوقف البرنامج.`) : null);
     if (!(await dialog({ title: 'فصل الأغنية', body, actions: [{ label: 'إلغاء', value: false }, { label: 'افصل', value: true, primary: true }] }))) return;
     const r = app.range(); const pcm = app.renderRange(r.a, r.b);
     const pg = progressDlg('فصل الأغنية'); let stems;
     try { stems = await runDSP('hpss', { channels: pcm.channels, sampleRate: pcm.sampleRate }, { onProgress: (p) => pg.set(p, `جارٍ الفصل… ${Math.round(p * 100)}%`), transfer: pcm.channels.map((c) => c.buffer) }); } catch (e) { pg.close(); return toast('فشل الفصل: ' + e.message, 'error'); }
     pg.close();
-    const names = { vocals: 'الصوت البشري', drums: 'الطبول', bass: 'الباص', other: 'البقية' };
+    if (parts === 2) { const n = stems.drums[0].length; stems.music = stems.drums.map((c, ch) => { const o = new Float32Array(n); const b = stems.bass[ch], x = stems.other[ch]; for (let i = 0; i < n; i++) o[i] = c[i] + b[i] + x[i]; return o; }); }
+    const names = parts === 2 ? { vocals: 'صوت المغني', music: 'الموسيقى' } : { vocals: 'الصوت البشري', drums: 'الطبول', bass: 'الباص', other: 'البقية' };
     const ids = {}; for (const k of Object.keys(names)) ids[k] = app.addSource(uid('src'), { sampleRate: pcm.sampleRate, channels: stems[k] }, { name: names[k] });
     const d = r.b - r.a, tid = tr.id;
-    app.commit('فصل الأغنية', (p) => { getTrack(p, tid).mute = true; for (const k of Object.keys(names)) { const t = newTrack(p.tracks.length, names[k]); t.clips.push(newClip(ids[k], d, r.a)); p.tracks.push(t); } });
-    app.setView('multi'); toast('فُصلت الأغنية إلى 4 مسارات. اكتم ما لا تريده أو غيّر مستواه.', 'info', 5000);
+    app.commit('فصل الأغنية', (p) => { const o = getTrack(p, tid); o.mute = true; o.stem = 'original'; for (const k of Object.keys(names)) { const t = newTrack(p.tracks.length, names[k]); t.stem = k; t.clips.push(newClip(ids[k], d, r.a)); p.tracks.push(t); } });
+    app.setView('multi'); toast(`فُصلت الأغنية إلى ${parts} مسارات. اضبط مستوياتها من «المغني والموسيقى».`, 'info', 5000);
   };
+  const stemTracks = () => app.project.tracks.filter((t) => t.stem && t.stem !== 'original');
+  A.stemLevels = async () => {
+    const st = stemTracks(); if (!st.length) return toast('افصل الأغنية أولًا من «فصل الأغنية»', 'info', 4000);
+    const voc = st.filter((t) => t.stem === 'vocals'), mus = st.filter((t) => t.stem !== 'vocals');
+    const v = slider({ label: 'مستوى المغني', min: 0, max: 150, step: 1, value: Math.round((voc[0]?.mute ? 0 : voc[0]?.volume ?? 1) * 100), fmt: (x) => x + '%' });
+    const m = slider({ label: 'مستوى الموسيقى', min: 0, max: 150, step: 1, value: Math.round((mus[0]?.mute ? 0 : mus[0]?.volume ?? 1) * 100), fmt: (x) => x + '%' });
+    const apply = (p) => { for (const t of p.tracks) { if (!t.stem || t.stem === 'original') continue; const g = (t.stem === 'vocals' ? v.get() : m.get()) / 100; t.volume = g; t.mute = g === 0; } };
+    const t0 = state.cursor; const end = Math.min(t0 + 15, projectDuration(app.project));
+    const pv = livePreview(app, { range: { a: t0, b: Math.max(end, t0 + 1) }, source: async () => ({ sampleRate: 1, channels: [new Float32Array(1)] }),
+      process: () => { const c = structuredClone(app.project); apply(c); return renderMix(c, t0, Math.max(end, t0 + 1), app.getSource); } });
+    const body = h('div', {}, v, m, h('p', { class: 'note' }, 'اخفض المغني لتسمع الموسيقى، أو العكس. 0% يكتم المسار.'), pv);
+    const ok = await dialog({ title: 'المغني والموسيقى', body, onOpen: () => pv.attach(body), actions: [{ label: 'إلغاء', value: false }, { label: 'اعتماد', value: true, primary: true }] });
+    pv.stop(); if (ok) app.commit('مستوى المغني والموسيقى', apply);
+  };
+  const keepOnly = (which) => {
+    const st = stemTracks();
+    if (!st.length) { if (which === 'music') return A.karaoke(); return toast('افصل الأغنية أولًا من «فصل الأغنية»', 'info', 4000); }
+    app.commit(which === 'music' ? 'الموسيقى فقط' : 'المغني فقط', (p) => { for (const t of p.tracks) { if (!t.stem) continue; if (t.stem === 'original') { t.mute = true; continue; } t.mute = which === 'music' ? t.stem === 'vocals' : t.stem !== 'vocals'; t.solo = false; } });
+    app.setView('multi'); toast(which === 'music' ? 'كُتم صوت المغني' : 'بقي صوت المغني وحده. يمكنك إضافة موسيقى أخرى في مسار جديد.', 'info', 4000);
+  };
+  A.keepMusic = () => keepOnly('music');
+  A.keepVocals = () => keepOnly('vocals');
   A.karaoke = async () => {
     const r = app.range(); if (!r) return;
-    if (!(await confirmDlg('إزالة صوت المغني (سريع)', 'يحذف ما في منتصف الاستريو (غالبًا صوت المغني) بطرح القناتين. سريع جدًا، لكنه يحذف الباص والطبول المركزية أيضًا ويجعل الصوت أحاديًا.', 'طبّق'))) return;
-    await app.processRange('إزالة الصوت (كاريوكي)', async (pcm) => { const [L, R] = pcm.channels; const s = new Float32Array(L.length); for (let i = 0; i < s.length; i++) s[i] = (L[i] - R[i]) * 0.7; return { sampleRate: pcm.sampleRate, channels: [s, s.slice()] }; }, { range: r });
+    if (!(await confirmDlg('الموسيقى فقط (طريقة سريعة)', 'لم تُفصل الأغنية بعد، فستُستخدم الطريقة السريعة: يحذف ما في منتصف الاستريو (غالبًا صوت المغني) بطرح القناتين. سريع جدًا، لكنه يحذف الباص والطبول المركزية أيضًا ويجعل الصوت أحاديًا.', 'طبّق'))) return;
+    await app.processRange('الموسيقى فقط (كاريوكي)', async (pcm) => { const [L, R] = pcm.channels; const s = new Float32Array(L.length); for (let i = 0; i < s.length; i++) s[i] = (L[i] - R[i]) * 0.7; return { sampleRate: pcm.sampleRate, channels: [s, s.slice()] }; }, { range: r });
   };
   A.importStems = () => { app._importNewTrack = true; app.setView('multi'); toast('اختر ملفات المسارات المفصولة (يمكن اختيار عدة ملفات معًا)'); document.getElementById('fileInput').click(); };
 

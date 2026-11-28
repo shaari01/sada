@@ -90,8 +90,9 @@ test('phase 1: works offline after first visit (PWA)', async ({ page, context })
   await page.reload(); await page.waitForFunction(() => navigator.serviceWorker.controller);
   await context.setOffline(true);
   await page.reload(); await page.waitForFunction(() => window.sada?.project);
-  await expect(page.locator('.brand b')).toHaveText('صدى');
+  await expect(page.locator('#home h1')).toHaveText('نغمة');
+  await expect(page).toHaveTitle(/نغمة/);
   const manifest = await page.evaluate(() => fetch(document.querySelector('link[rel=manifest]').href).then((r) => r.json()));
-  expect(manifest.dir).toBe('rtl'); expect(manifest.lang).toBe('ar');
+  expect(manifest.dir).toBe('rtl'); expect(manifest.lang).toBe('ar'); expect(manifest.short_name).toBe('نغمة'); expect(manifest.display).toBe('fullscreen');
   await context.setOffline(false);
 });

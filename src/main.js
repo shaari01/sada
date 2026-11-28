@@ -11,6 +11,9 @@ import { icon } from './ui/icons.js';
 import { setupEdit } from './tools/edit.js';
 import { setupExport } from './tools/export.js';
 import { audioCtx } from './audio/engine.js';
+import { TABS, TOOL_INDEX } from './ui/toolmap.js';
+import { applyUI, onUIChange, uiMode } from './ui/layout.js';
+import { setupHome, goFullscreen } from './ui/home.js';
 
 const modules = import.meta.glob('./tools/phase*.js', { eager: true });
 
@@ -35,51 +38,53 @@ tl.renderHeaders = (root, tracks, laneH) => app.renderHeaders ? app.renderHeader
 
 let envSnapshot = null;
 function envelopeEdit(trackId, kind, arg, live) {
-  const p = state.project; const tr = getTrack(p, trackId); if (!tr) return;
-  if (kind === 'delete') { app.commit('حذف نقطة', (pp) => { getTrack(pp, trackId).envelope.splice(arg, 1); }); return; }
-  if (kind === 'commit') { if (envSnapshot) { const before = envSnapshot; envSnapshot = null; const after = structuredClone(p); state.project = before; app.commit('تعديل الغلاف', (pp) => { Object.assign(getTrack(pp, trackId), { envelope: getTrack(after, trackId).envelope }); }); } return; }
+  const p = state.project; const tr = getTrack(p, trackId); if (!tr) return; const K = tl.envKey || 'envelope'; const DEF = K === 'panEnv' ? 0 : 1; if (!tr[K]) tr[K] = [];
+  if (kind === 'delete') { app.commit('حذف نقطة', (pp) => { getTrack(pp, trackId)[K].splice(arg, 1); }); return; }
+  if (kind === 'commit') { if (envSnapshot) { const before = envSnapshot; envSnapshot = null; const after = structuredClone(p); state.project = before; app.commit('تعديل الغلاف', (pp) => { Object.assign(getTrack(pp, trackId), { [K]: getTrack(after, trackId)[K] }); }); } return; }
   if (live && !envSnapshot) envSnapshot = structuredClone(p);
   if (kind === 'add') {
     const pt = { t: arg.t, v: arg.v, curve: 'linear' };
-    if (!live) { app.commit('نقطة غلاف', (pp) => { const t = getTrack(pp, trackId); if (!t.envelope.length) t.envelope.push({ t: 0, v: 1, curve: 'linear' }); t.envelope.push(pt); t.envelope = sortEnv(t.envelope); }); return; }
-    if (!tr.envelope.length && arg.t > 0.05) tr.envelope.push({ t: 0, v: 1, curve: 'linear' });
-    tr.envelope.push(pt); tr.envelope = sortEnv(tr.envelope); tl.drawBase(); return tr.envelope.indexOf(pt);
+    if (!live) { app.commit('نقطة غلاف', (pp) => { const t = getTrack(pp, trackId); if (!t[K]) t[K] = []; if (!t[K].length) t[K].push({ t: 0, v: DEF, curve: 'linear' }); t[K].push(pt); t[K] = sortEnv(t[K]); }); return; }
+    if (!tr[K].length && arg.t > 0.05) tr[K].push({ t: 0, v: DEF, curve: 'linear' });
+    tr[K].push(pt); tr[K] = sortEnv(tr[K]); tl.drawBase(); return tr[K].indexOf(pt);
   }
   if (kind === 'move') {
-    const pt = tr.envelope[arg.idx]; if (!pt) return;
-    const prev = tr.envelope[arg.idx - 1], next = tr.envelope[arg.idx + 1];
+    const pt = tr[K][arg.idx]; if (!pt) return;
+    const prev = tr[K][arg.idx - 1], next = tr[K][arg.idx + 1];
     pt.t = Math.max(prev ? prev.t + 0.001 : 0, Math.min(next ? next.t - 0.001 : 1e9, arg.t)); pt.v = Math.round(arg.v * 100) / 100;
-    tl.drawBase(); toast(`المستوى: ${Math.round(pt.v * 100)}%`, 'info', 900);
+    tl.drawBase(); toast(K === 'panEnv' ? `التوزيع: ${Math.abs(pt.v) < 0.03 ? 'وسط' : (pt.v < 0 ? 'يسار ' : 'يمين ') + Math.round(Math.abs(pt.v) * 100) + '%'}` : `المستوى: ${Math.round(pt.v * 100)}%`, 'info', 900);
   }
 }
 
-// ---------- top bar ----------
+// ---------- top bar: ✕ (home) · project name · undo · redo · export ----------
+$('#homeBtn').append(icon('X', 22)); $('#homeBtn').onclick = () => app.showHome();
 const undoBtn = h('button', { class: 'icon-btn', 'aria-label': 'تراجع', title: 'تراجع (Ctrl+Z)', onclick: () => { const l = undo(); if (l) toast('تراجع: ' + l); } }, icon('Undo2'), h('span', { class: 'lbl' }, 'تراجع'));
 const redoBtn = h('button', { class: 'icon-btn', 'aria-label': 'إعادة', title: 'إعادة (Ctrl+Y)', onclick: () => { const l = redo(); if (l) toast('إعادة: ' + l); } }, icon('Redo2'), h('span', { class: 'lbl' }, 'إعادة'));
-const projBtn = h('button', { class: 'icon-btn', 'aria-label': 'المشاريع', title: 'المشاريع', onclick: () => projectsDialog() }, icon('ListMusic'), h('span', { class: 'lbl' }, 'المشاريع'));
-const installBtn = h('button', { class: 'icon-btn', hidden: true, title: 'تثبيت البرنامج', onclick: async () => { if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; installBtn.hidden = true; } } }, icon('Download'), h('span', { class: 'lbl' }, 'تثبيت'));
-$('#topActions').append(installBtn, undoBtn, redoBtn, projBtn);
+const exportBtn = h('button', { class: 'btn primary top-export', 'aria-label': 'تصدير', title: 'تصدير (Ctrl+E)', onclick: () => app.actions.export() }, 'تصدير');
+const installBtn = h('button', { class: 'icon-btn', hidden: true, title: 'تثبيت البرنامج', 'aria-label': 'تثبيت', onclick: async () => { if (deferredInstall) { deferredInstall.prompt(); deferredInstall = null; installBtn.hidden = true; } } }, icon('Download'));
+$('#topActions').append(installBtn, undoBtn, redoBtn, exportBtn);
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; installBtn.hidden = false; });
 $('#projName').onclick = async () => { const n = await promptDlg('اسم المشروع', state.project.name); if (n) app.commit('تسمية المشروع', (p) => (p.name = n)); };
 
-async function projectsDialog() {
-  await saveNow();
-  const list = await listProjects();
-  const body = h('div', { class: 'proj-list' });
-  const close = () => document.querySelector('dialog.dlg')?.querySelector('header button')?.click();
-  body.append(h('button', { class: 'btn primary', onclick: async () => { close(); app.player.stop(); setProject(newProject('مشروع جديد', audioCtx().sampleRate)); toast('مشروع جديد'); } }, '+ مشروع جديد'));
-  for (const it of list) body.append(h('div', { class: 'proj-item' },
-    h('div', { class: 'grow', onclick: async () => { close(); app.player.stop(); await loadProject(it.id); toast('فُتح: ' + it.name); } }, h('b', {}, it.name + (it.id === state.project.id ? ' (الحالي)' : '')), h('small', {}, `${it.tracks} مسار · ${new Date(it.updated).toLocaleString('ar')}`)),
-    it.id === state.project.id ? null : h('button', { class: 'icon-btn', 'aria-label': 'حذف المشروع', onclick: async (e) => { if (await confirmDlg('حذف المشروع', `حذف «${it.name}» نهائيًا؟`, 'احذف')) { await deleteProject(it.id); e.target.closest('.proj-item').remove(); } } }, icon('Trash2', 24))));
-  await dialog({ title: 'المشاريع', body, actions: [{ label: 'إغلاق', value: null }] });
-}
+// ---------- project actions (tab «الرئيسية») ----------
+app.actions.newProject = async () => { await saveNow(); app.player.stop(); setProject(newProject('مشروع جديد', audioCtx().sampleRate)); toast('مشروع جديد'); };
+app.actions.save = async () => { await saveNow(); toast('حُفظ المشروع ✓'); };
+app.actions.saveAs = async () => {
+  const n = await promptDlg('حفظ باسم', state.project.name + ' (نسخة)'); if (!n) return;
+  await saveNow(); const copy = structuredClone(state.project); copy.id = 'prj_' + Date.now().toString(36); copy.name = n;
+  setProject(copy); await saveNow(); toast(`حُفظت نسخة باسم «${n}»`);
+};
+app.actions.quit = async () => { await saveNow(); app.player.stop(); try { window.close(); } catch {} setTimeout(() => { if (!window.closed) { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); app.showHome(); toast('حُفظ عملك. أغلق البرنامج من زر التطبيقات في الجهاز.', 'info', 5000); } }, 150); };
+app.actions.selectTool = () => { tl.tool = 'select'; tl.envKey = 'envelope'; tl.redraw(); renderToolbar(); };
+app.actions.loopSelection = () => { app.loop = !app.loop; loopBtn.setAttribute('aria-pressed', String(app.loop)); renderToolbar(); if (app.loop) app.actions.playSelection(); else if (app.player.playing) app.actions.pause(); };
 
-// ---------- view switch ----------
+// ---------- view switch (one track / all tracks), shown in the parts strip header ----------
 function renderViewSwitch() {
-  const vs = $('#viewSwitch'); vs.innerHTML = '';
-  for (const [v, label, ic] of [['single', 'واجهة المقطع', 'AudioWaveform'], ['multi', 'واجهة الدمج', 'Layers']]) vs.append(h('button', { role: 'tab', 'aria-selected': String(app.view === v), 'data-view': v, onclick: () => setView(v) }, icon(ic, 24), label));
+  const vs = $('#viewSwitch'); if (!vs) return; vs.innerHTML = '';
+  for (const [v, label, ic] of [['single', 'مسار', 'AudioWaveform'], ['multi', 'كل المسارات', 'Layers']]) vs.append(h('button', { type: 'button', role: 'tab', 'aria-selected': String(app.view === v), 'data-view': v, title: label, onclick: () => setView(v) }, icon(ic, 16), h('span', {}, label)));
 }
+app.renderViewSwitch = renderViewSwitch;
 function setView(v) { app.view = v; if (v === 'single') { if (tl.tool === 'move') tl.tool = 'select'; } renderViewSwitch(); tl.setMode(v); renderCardsNow(); renderToolbar(); try { localStorage.setItem('sada.view', v); } catch {} }
 app.setView = setView;
 
@@ -87,12 +92,11 @@ app.setView = setView;
 const timeEl = h('span', { class: 'time', 'data-testid': 'time' }, '0:00.00');
 const selEl = h('span', { class: 'seltime' });
 const playBtn = h('button', { class: 'icon-btn play', 'aria-label': 'تشغيل', title: 'تشغيل/إيقاف (مسافة)', onclick: () => (app.player.playing ? app.actions.pause() : app.actions.play()) }, icon('Play'));
-const loopBtn = h('button', { class: 'icon-btn', 'aria-pressed': 'false', title: 'تكرار الجزء المحدد', onclick: () => { app.loop = !app.loop; loopBtn.setAttribute('aria-pressed', String(app.loop)); loopBtn.style.background = app.loop ? 'var(--accent)' : ''; } }, icon('Repeat'), h('span', { class: 'lbl' }, 'تكرار'));
+const loopBtn = h('button', { class: 'icon-btn', 'aria-pressed': 'false', title: 'تكرار الجزء المحدد', onclick: () => { app.loop = !app.loop; loopBtn.setAttribute('aria-pressed', String(app.loop)); renderToolbar(); } }, icon('Repeat'), h('span', { class: 'lbl' }, 'تكرار'));
 $('#transport').append(
   h('button', { class: 'icon-btn', title: 'إلى البداية', 'aria-label': 'إلى البداية', onclick: () => { state.cursor = 0; tl.scrollTo(0); if (app.player.playing) app.actions.play(0); updateTime(); } }, icon('SkipBack')),
   playBtn,
-  h('button', { class: 'icon-btn', title: 'تشغيل المحدد فقط', 'aria-label': 'تشغيل المحدد', 'data-action': 'playSel', onclick: () => app.actions.playSelection() }, icon('Play', 22), h('span', { class: 'lbl' }, 'المحدد')),
-  loopBtn, timeEl, selEl, h('span', { class: 'sp' }),
+  timeEl, selEl, h('span', { class: 'sp' }),
   h('button', { class: 'icon-btn', title: 'تصغير', 'aria-label': 'تصغير', onclick: () => tl.zoom(0.6) }, icon('ZoomOut')),
   h('button', { class: 'icon-btn', title: 'ملاءمة', 'aria-label': 'ملاءمة الموجة', onclick: () => tl.fit() }, icon('Maximize2', 24)),
   h('button', { class: 'icon-btn', title: 'تكبير', 'aria-label': 'تكبير', onclick: () => tl.zoom(1.6) }, icon('ZoomIn')),
@@ -111,18 +115,36 @@ app.player.on((pl) => {
 function updateTime() { timeEl.textContent = fmtTime(app.player.position() ?? state.cursor); }
 function updateSelInfo() { const s = state.selection; selEl.textContent = s && s[1] > s[0] ? `${fmtTime(s[0])} – ${fmtTime(s[1])} (${(s[1] - s[0]).toFixed(2)} ث)` : ''; }
 
-// ---------- tabs & toolbar ----------
-// small icon + short label for each category (Samsung Video Editor style)
-const TAB_ICONS = { edit: 'Scissors', speed: 'Gauge', level: 'Volume2', tracks: 'Layers', rhythm: 'Drum', fx: 'Sparkles', rec: 'Mic', library: 'Library', export: 'Download' };
+// ---------- tabs & toolbar (v2: eight tabs from the tool map) ----------
 let currentTab = 'edit';
+const PRESSED = {
+  selectTool: () => tl.tool === 'select', moveTool: () => tl.tool === 'move', envTool: () => tl.tool === 'envelope' && tl.envKey !== 'panEnv',
+  panEnvTool: () => tl.tool === 'envelope' && tl.envKey === 'panEnv', grid: () => !!state.project?.grid, magnet: () => tl.magnet !== false, loopSelection: () => !!app.loop,
+};
+app.toolTab = (id) => TOOL_INDEX.get(id)?.tab;
+app.selectTab = (id) => { if (!TABS.some((t) => t.id === id)) return; currentTab = id; renderTabs(); renderToolbar(); };
 function renderTabs() {
   const t = $('#tabs'); t.innerHTML = '';
-  for (const tab of app.tabs) t.append(h('button', { role: 'tab', 'aria-selected': String(tab.id === currentTab), 'data-tab': tab.id, onclick: () => { currentTab = tab.id; renderTabs(); renderToolbar(); } }, icon(TAB_ICONS[tab.id] || 'Info', 18), h('span', {}, tab.label)));
+  for (const tab of TABS) t.append(h('button', { role: 'tab', 'aria-selected': String(tab.id === currentTab), 'data-tab': tab.id, title: tab.label, onclick: () => app.selectTab(tab.id) }, icon(tab.icon, 18), h('span', {}, tab.label)));
 }
+/** long press (touch / pen) shows the one-line hint; the mouse gets it as a title */
+function withHint(b, hint) {
+  if (!hint) return b; b.title = hint; let timer = null, fired = false;
+  b.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') return; fired = false; timer = setTimeout(() => { fired = true; toast(hint, 'info', 3500); }, 550); });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => clearTimeout(timer));
+  b.addEventListener('click', (e) => { if (fired) { e.stopImmediatePropagation(); e.preventDefault(); fired = false; } }, true);
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+  return b;
+}
+app.withHint = withHint;
 function renderToolbar() {
   const bar = $('#toolbar'); bar.innerHTML = '';
-  const tools = (app.tabTools.get(currentTab) || (() => []))();
-  for (const tdef of tools) { if (tdef.when && !tdef.when()) continue; const b = tbtn(tdef.icon, tdef.label, () => app.actions[tdef.id]?.(), { id: tdef.id, pressed: tdef.pressed?.() }); if (tdef.disabled?.()) b.disabled = true; bar.append(b); }
+  const tab = TABS.find((t) => t.id === currentTab) || TABS[0];
+  for (const tdef of tab.tools) {
+    if (!app.actions[tdef.id]) continue;
+    const b = tbtn(tdef.icon, tdef.label, () => app.actions[tdef.id]?.(), { id: tdef.id, pressed: PRESSED[tdef.id]?.() });
+    bar.append(withHint(b, tdef.hint));
+  }
 }
 app.renderToolbar = renderToolbar;
 
@@ -151,6 +173,12 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'delete' || k === 'backspace') app.actions.del();
   else if (k === ' ') { e.preventDefault(); app.player.playing ? app.actions.pause() : app.actions.play(); }
   else if (k === 'm') app.actions.marker();
+  else if (c && k === 's') { e.preventDefault(); app.actions.save(); }
+  else if (c && k === 'o') { e.preventDefault(); app.actions.open(); }
+  else if (c && k === 'e') { e.preventDefault(); app.actions.export(); }
+  else if (c && k === 'd') { e.preventDefault(); app.actions.dupPart?.(); }
+  else if (!c && k === 's') app.actions.split();
+  else if (!c && k === 'l') app.actions.loopSelection();
   else if (k === '+' || k === '=') tl.zoom(1.5); else if (k === '-') tl.zoom(0.66);
 });
 
@@ -164,13 +192,17 @@ window.addEventListener('pagehide', () => saveNow());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
 
 // ---------- boot ----------
+setupHome(app);
+onUIChange(() => { tl.layout(); renderCardsNow(); setTimeout(() => tl.fit(), 30); });
 async function boot() {
-  renderViewSwitch(); renderTabs();
+  renderTabs();
   let v = 'single'; try { v = localStorage.getItem('sada.view') || 'single'; } catch {}
+  document.title = 'نغمة · الصوت والموسيقى';
   const last = await dbGet('settings', 'lastProject').catch(() => null);
   const ok = last && (await loadProject(last).catch(() => false));
   if (!ok) setProject(newProject('مشروع جديد', 48000));
   setView(v);
+  await app.showHome();
   try { if (navigator.storage?.persist) navigator.storage.persist(); } catch {}
 }
 boot();

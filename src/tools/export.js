@@ -22,7 +22,7 @@ export async function encode(fmt, pcm, q = {}, onP) {
   const pk = peakOf(pcm); if (pk > 1) for (const ch of pcm.channels) for (let i = 0; i < ch.length; i++) ch[i] /= pk * 1.0001;
   return encoders[fmt](pcm, q, onP);
 }
-export const safeName = (s) => (s || 'صدى').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 80);
+export const safeName = (s) => (s || 'نغمة').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 80);
 
 export function setupExport(app) {
   const { state } = app; const A = app.actions;

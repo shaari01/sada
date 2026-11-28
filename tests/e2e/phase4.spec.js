@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { openApp, importWav, tool, tab, testWav } from './util.js';
+import { openApp, importWav, tool, tab, testWav, newProject } from './util.js';
 import fs from 'fs';
 
-async function newProj(page) { await page.locator('#topActions [aria-label="المشاريع"]').click(); await page.locator('dialog .btn.primary').first().click(); }
+async function newProj(page) { await newProject(page); }
 
 test('phase 4: multitrack, mixing, move, crossfade, ducking, stems', async ({ page }) => {
   const errors = await openApp(page); await newProj(page);

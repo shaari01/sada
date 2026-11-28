@@ -1,19 +1,19 @@
 import { test, expect } from '@playwright/test';
-import { openApp, importWav, dur, dragSelect, tool, tab, testWav } from './util.js';
+import { openApp, importWav, dur, dragSelect, tool, tab, testWav, newProject } from './util.js';
 
 async function fresh(page) { const errors = await openApp(page); await page.evaluate(async () => { const { newProject } = await import('/src/core/project.js').catch(() => ({})); }); return errors; }
 
 test('phase 2: fixed speed, pitch, gradual speed and curve', async ({ page }) => {
   const errors = await openApp(page);
-  await page.locator('#topActions [aria-label="المشاريع"]').click(); await page.locator('dialog .btn.primary').first().click();
+  await newProject(page);
   await importWav(page, 'tone.wav', testWav(8, 44100, [440, 440]));
   await tab(page, 'speed');
-  // fixed 2× on whole track → about half
+  // +20% on the whole track (pitch kept) → 8 / 1.2
   await tool(page, 'speed');
-  await page.locator('dialog .chip', { hasText: '1.5×' }).click();
+  await page.locator('dialog .pct-btn[data-pct="20"]').click();
   await page.locator('dialog .btn.primary').click();
   await page.waitForFunction(() => window.sada.projectDuration() < 7);
-  expect(await dur(page)).toBeCloseTo(8 / 1.5, 0);
+  expect(await dur(page)).toBeCloseTo(8 / 1.2, 1);
   await page.keyboard.press('Control+z');
   expect(await dur(page)).toBeCloseTo(8, 1);
   // pitch only keeps duration

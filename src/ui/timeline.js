@@ -3,7 +3,9 @@ import { minMax } from './peaks.js';
 import { clipEnd, projectDuration, activeTrack } from '../core/project.js';
 import { envValueAt } from '../core/envelope.js';
 
-const VMAX = 1.5; // envelope display range 0..150%
+const VMAX = 1.5; // level envelope display range 0..150%
+// which line is edited: level (0…150%) or pan (−1 left … +1 right)
+const ENV = { envelope: { min: 0, max: VMAX, def: 1, color: '--env' }, panEnv: { min: -1, max: 1, def: 0, color: '--marker' } };
 const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 
 export class Timeline {
@@ -74,7 +76,7 @@ export class Timeline {
         if (x1 < 0 || x0 > W) continue;
         const sel = cl.id === this.state.selectedClipId;
         c.fillStyle = clipBg; c.globalAlpha = 1; roundRect(c, x0, y0 + 3, x1 - x0, lh - 6, 6); c.fill();
-        c.fillStyle = tr.color; c.globalAlpha = 0.18; roundRect(c, x0, y0 + 3, x1 - x0, lh - 6, 6); c.fill(); c.globalAlpha = 1;
+        c.fillStyle = this.mode === 'multi' ? tr.color : accent; c.globalAlpha = this.mode === 'multi' ? 0.18 : 0.07; roundRect(c, x0, y0 + 3, x1 - x0, lh - 6, 6); c.fill(); c.globalAlpha = 1;
         if (sel || this.mode === 'multi') { c.strokeStyle = sel ? accent : tr.color; c.lineWidth = sel ? 3 : 1; roundRect(c, x0, y0 + 3, x1 - x0, lh - 6, 6); c.stroke(); }
         const src = this.getSource(cl.sourceId); if (!src) continue;
         const sr = src.sampleRate, mid = y0 + lh / 2, amp = (lh - 12) / 2 * (cl.gain ?? 1);
@@ -97,13 +99,18 @@ export class Timeline {
         if (beat * this.pps > 6) for (let t = t0, k = Math.round((t0 - p.beatOffset) / beat); t < this.timeAt(W); t += beat, k++) { const x = Math.round(this.xAt(t)) + 0.5; c.strokeStyle = k % 4 === 0 ? css('--grid-strong') : css('--grid'); c.lineWidth = 1; c.beginPath(); c.moveTo(x, y0); c.lineTo(x, y0 + lh); c.stroke(); }
       }
       // envelope
-      if (tr.envelope.length || this.tool === 'envelope') {
-        const yv = (v) => y0 + 4 + (1 - v / VMAX) * (lh - 8);
-        c.setLineDash([4, 4]); c.strokeStyle = css('--muted'); c.lineWidth = 1; c.beginPath(); c.moveTo(0, yv(1)); c.lineTo(W, yv(1)); c.stroke(); c.setLineDash([]);
-        c.strokeStyle = css('--env'); c.lineWidth = 2.5; c.beginPath();
-        for (let x = 0; x <= W; x += 2) { const v = envValueAt(tr.envelope, this.timeAt(x)); x === 0 ? c.moveTo(x, yv(v)) : c.lineTo(x, yv(v)); }
+      for (const key of ['envelope', 'panEnv']) {
+        const env = tr[key] || []; const E = ENV[key]; const editing = this.tool === 'envelope' && (this.envKey || 'envelope') === key;
+        if (!env.length && !editing) continue;
+        const yv = (v) => y0 + 4 + (1 - (v - E.min) / (E.max - E.min)) * (lh - 8);
+        c.setLineDash([4, 4]); c.strokeStyle = css('--muted'); c.lineWidth = 1; c.beginPath(); c.moveTo(0, yv(E.def)); c.lineTo(W, yv(E.def)); c.stroke(); c.setLineDash([]);
+        if (editing && key === 'panEnv') { c.fillStyle = css('--muted'); c.font = '11px sans-serif'; c.fillText('يمين', 6, y0 + 14); c.fillText('يسار', 6, y0 + lh - 8); }
+        c.globalAlpha = editing || this.tool !== 'envelope' ? 1 : 0.35;
+        c.strokeStyle = css(E.color); c.lineWidth = 2.5; c.beginPath();
+        for (let x = 0; x <= W; x += 2) { const v = envValueAt(env, this.timeAt(x), E.def); x === 0 ? c.moveTo(x, yv(v)) : c.lineTo(x, yv(v)); }
         c.stroke();
-        if (this.tool === 'envelope' || this.mode === 'single') for (const pt of tr.envelope) { const x = this.xAt(pt.t); if (x < -10 || x > W + 10) continue; c.fillStyle = css('--env'); c.beginPath(); c.arc(x, yv(pt.v), this.tool === 'envelope' ? 9 : 5, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke(); }
+        if (editing || (this.mode === 'single' && this.tool !== 'envelope')) for (const pt of env) { const x = this.xAt(pt.t); if (x < -10 || x > W + 10) continue; c.fillStyle = css(E.color); c.beginPath(); c.arc(x, yv(pt.v), editing ? 9 : 5, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke(); }
+        c.globalAlpha = 1;
       }
       c.fillStyle = css('--line'); c.fillRect(0, y0 + lh - 1, W, 1);
     });
@@ -197,9 +204,10 @@ export class Timeline {
     const now = performance.now();
     if (this.tool === 'envelope') {
       const tr = hit.track, y0 = hit.lane * this.laneH, lh = this.laneH;
-      const yv = (v) => y0 + 4 + (1 - v / VMAX) * (lh - 8);
-      const idx = tr.envelope.findIndex((pt) => Math.hypot(this.xAt(pt.t) - x, yv(pt.v) - y) < 24);
-      const vAt = (yy) => Math.max(0, Math.min(VMAX, (1 - (yy - y0 - 4) / (lh - 8)) * VMAX));
+      const E = ENV[this.envKey || 'envelope']; const env = tr[this.envKey || 'envelope'] || [];
+      const yv = (v) => y0 + 4 + (1 - (v - E.min) / (E.max - E.min)) * (lh - 8);
+      const idx = env.findIndex((pt) => Math.hypot(this.xAt(pt.t) - x, yv(pt.v) - y) < 24);
+      const vAt = (yy) => Math.max(E.min, Math.min(E.max, E.min + (1 - (yy - y0 - 4) / (lh - 8)) * (E.max - E.min)));
       if (idx >= 0 && this._lastTap && now - this._lastTap.time < 380 && this._lastTap.idx === idx) { this.onEnvelopeEdit?.(tr.id, 'delete', idx); this._lastTap = null; return; }
       this.drag = { kind: 'env', track: tr, idx, startX: x, startY: y, vAt, moved: false, t, y0 };
       this._lastTap = { time: now, idx };

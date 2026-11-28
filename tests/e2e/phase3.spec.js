@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { openApp, importWav, dragSelect, tool, tab, testWav } from './util.js';
+import { openApp, importWav, dragSelect, tool, tab, testWav, newProject } from './util.js';
 
 test('phase 3: ramp to level, envelope editing, fades', async ({ page }) => {
   const errors = await openApp(page);
-  await page.locator('#topActions [aria-label="المشاريع"]').click(); await page.locator('dialog .btn.primary').first().click();
+  await newProject(page);
   await importWav(page, 'tone.wav', testWav(8));
   await tab(page, 'level');
   await dragSelect(page, 0.25, 0.5);

@@ -35,10 +35,11 @@ export function buildGraph(c, project, getSource, t0, t1, dest, when, { trackFil
     for (let i = 0; i < env.length; i++) env[i] *= tr.volume;
     curve(tg.gain, env, when, dur);
     let out = tg;
-    if (c.createStereoPanner && tr.pan) { const p = c.createStereoPanner(); p.pan.value = tr.pan; tg.connect(p); out = p; nodes.push(p); }
+    if (c.createStereoPanner && tr.panEnv?.length) { const p = c.createStereoPanner(); curve(p.pan, sampleEnv(tr.panEnv, t0, t1, isOffline ? 400 : 100, 0), when, dur); tg.connect(p); out = p; nodes.push(p); }
+    else if (c.createStereoPanner && tr.pan) { const p = c.createStereoPanner(); p.pan.value = tr.pan; tg.connect(p); out = p; nodes.push(p); }
     out.connect(dest);
     for (const cl of tr.clips) {
-      if (clipEnd(cl) <= t0 || cl.start >= t1) continue;
+      if (cl.mute || clipEnd(cl) <= t0 || cl.start >= t1) continue;
       const src = getSource(cl.sourceId); if (!src) continue;
       const s = c.createBufferSource(); s.buffer = bufferFor(c, src);
       const g = c.createGain();
@@ -50,7 +51,8 @@ export function buildGraph(c, project, getSource, t0, t1, dest, when, { trackFil
         const vals = new Float32Array(n); for (let i = 0; i < n; i++) vals[i] = fadeGain(cl, from - cl.start + ((to - from) * i) / (n - 1));
         curve(g.gain, vals, startAt, to - from);
       } else g.gain.value = cl.gain ?? 1;
-      s.connect(g); g.connect(tg);
+      s.connect(g);
+      if (cl.pan && c.createStereoPanner) { const cp = c.createStereoPanner(); cp.pan.value = cl.pan; g.connect(cp); cp.connect(tg); nodes.push(cp); } else g.connect(tg);
       s.start(startAt, cl.offset + (from - cl.start), to - from);
       nodes.push(s, g);
     }

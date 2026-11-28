@@ -24,8 +24,16 @@ export const EQ_PRESETS = {
   bass: { label: 'باص أقوى', bands: [['lowshelf', 110, 0.7, 8], ['peaking', 320, 1, -1.5]] },
   phone: { label: 'صوت هاتف', bands: [['highpass', 400, 0.9], ['lowpass', 3400, 0.9], ['peaking', 1500, 1, 6]] },
   radio: { label: 'راديو قديم', bands: [['highpass', 500, 0.8], ['lowpass', 3000, 0.8], ['peaking', 1200, 1.2, 5]], drive: 3 },
+  drumsUp: { label: 'إبراز الطبول', bands: [['lowshelf', 90, 0.7, 5], ['peaking', 250, 1, -1.5], ['peaking', 4000, 1.2, 4]] },
+  drumsDown: { label: 'تخفيف الطبول', bands: [['peaking', 80, 1, -6], ['peaking', 3500, 1.5, -4], ['highshelf', 9000, 0.7, -2]] },
+  violin: { label: 'إبراز الكمان', bands: [['lowshelf', 200, 0.7, -2], ['peaking', 2500, 1, 5], ['highshelf', 7000, 0.7, 2]] },
+  piano: { label: 'إبراز البيانو', bands: [['lowshelf', 150, 0.7, 1], ['peaking', 1000, 0.8, 3], ['peaking', 3000, 1, 3]] },
+  deharsh: { label: 'تخفيف الحدة المزعجة', bands: [['peaking', 3500, 1.4, -5], ['peaking', 6500, 2, -4]] },
 };
-export const EQ_BANDS = [60, 250, 1000, 4000, 12000];
+// instrument templates shown in «قوالب الآلات» (order as in the spec)
+export const INSTRUMENT_PRESETS = ['drumsUp', 'drumsDown', 'violin', 'piano', 'clear', 'bass', 'deharsh', 'phone', 'radio'];
+export const EQ_BANDS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+export const EQ3 = [['lowshelf', 120, 0.7], ['peaking', 1000, 0.7], ['highshelf', 6000, 0.7]];
 function biquads(ctx, input, bands) {
   let node = input;
   for (const [type, f, Q, gain = 0] of bands) { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = Q; b.gain.value = gain; node.connect(b); node = b; }
@@ -54,8 +62,12 @@ export function chainFor(spec) {
     switch (spec.type) {
       case 'gain': { const g = ctx.createGain(); g.gain.value = Math.pow(10, spec.db / 20); input.connect(g); return g; }
       case 'eq': {
-        if (spec.preset && spec.preset !== 'custom') { const p = EQ_PRESETS[spec.preset]; let n = biquads(ctx, input, p.bands); if (p.drive) n = shaper(ctx, n, p.drive); return n; }
-        return biquads(ctx, input, EQ_BANDS.map((f, i) => [i === 0 ? 'lowshelf' : i === EQ_BANDS.length - 1 ? 'highshelf' : 'peaking', f, 1, spec.gains[i] || 0]));
+        if (spec.preset && spec.preset !== 'custom') { const p = EQ_PRESETS[spec.preset] || EQ_PRESETS.clear; const k = spec.amount ?? 1; let n = biquads(ctx, input, p.bands.map(([t, f, q, g = 0]) => [t, f, q, g * k])); if (p.drive) n = shaper(ctx, n, 1 + (p.drive - 1) * Math.min(1, k)); return n; }
+        const bands = spec.gains?.length === 5 ? [60, 250, 1000, 4000, 12000] : EQ_BANDS; // v1 presets had 5 bands
+        return biquads(ctx, input, bands.map((f, i) => [i === 0 ? 'lowshelf' : i === bands.length - 1 ? 'highshelf' : 'peaking', f, 1.1, spec.gains?.[i] || 0]));
+      }
+      case 'eq3': return biquads(ctx, input, EQ3.map(([t, f, q], i) => [t, f, q, [spec.bass, spec.mid, spec.treble][i] || 0]));
+      case 'width': case 'autopan': { return input; // handled in JS (see dsp/space.js)
       }
       case 'comp': {
         const c = ctx.createDynamicsCompressor(); c.threshold.value = spec.threshold; c.ratio.value = spec.ratio; c.knee.value = 6; c.attack.value = 0.008; c.release.value = 0.25;

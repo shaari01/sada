@@ -11,11 +11,15 @@ export function fadeGain(clip, tInClip) {
   return g;
 }
 
+/** pan −1 (left) … +1 (right) → [L, R] gains; centre = 1, 1 (matches StereoPannerNode for mono-ish material) */
+export function panGains(pan) { const p = (Math.max(-1, Math.min(1, pan)) + 1) * Math.PI / 4; return [Math.min(1, Math.cos(p) * Math.SQRT2), Math.min(1, Math.sin(p) * Math.SQRT2)]; }
+
 /** Pure-JS render of one track over [a,b] (clip gains+fades; optionally envelope/volume/pan). */
 export function renderTrack(track, a, b, getSource, sampleRate, { envelope = false, volume = false, channels = 2 } = {}) {
   const n = Math.max(0, Math.round((b - a) * sampleRate));
   const out = createPCM(sampleRate, channels, n);
   for (const c of track.clips) {
+    if (c.mute) continue;
     const s = Math.max(a, c.start), e = Math.min(b, clipEnd(c));
     if (e <= s) continue;
     const src = getSource(c.sourceId);
@@ -23,14 +27,15 @@ export function renderTrack(track, a, b, getSource, sampleRate, { envelope = fal
     const i0 = Math.round((s - a) * sampleRate), i1 = Math.min(n, Math.round((e - a) * sampleRate));
     const srcStart = (c.offset + (s - c.start)) * src.sampleRate;
     const step = src.sampleRate / sampleRate;
+    const cp = channels === 2 && c.pan ? panGains(c.pan) : null;
     for (let ch = 0; ch < channels; ch++) {
       const sch = src.channels[Math.min(ch, src.channels.length - 1)];
-      const och = out.channels[ch];
+      const och = out.channels[ch]; const pg = cp ? cp[ch] : 1;
       for (let i = i0; i < i1; i++) {
         const si = Math.round(srcStart + (i - i0) * step);
         if (si < 0 || si >= sch.length) continue;
         const tIn = (s - c.start) + (i - i0) / sampleRate;
-        och[i] += sch[si] * fadeGain(c, tIn);
+        och[i] += sch[si] * fadeGain(c, tIn) * pg;
       }
     }
   }
@@ -40,10 +45,12 @@ export function renderTrack(track, a, b, getSource, sampleRate, { envelope = fal
       const g = vol * (envelope ? envValueAt(track.envelope, a + i / sampleRate) : 1);
       for (const ch of out.channels) ch[i] *= g;
     }
-    if (volume && channels === 2 && track.pan) {
-      const p = (track.pan + 1) * Math.PI / 4; const L = Math.cos(p) * Math.SQRT2, R = Math.sin(p) * Math.SQRT2;
+    if (volume && channels === 2 && track.panEnv?.length) {
       const l = out.channels[0], r = out.channels[1];
-      for (let i = 0; i < n; i++) { l[i] *= Math.min(1, L); r[i] *= Math.min(1, R); }
+      for (let i = 0; i < n; i++) { const [L, R] = panGains(envValueAt(track.panEnv, a + i / sampleRate, 0)); l[i] *= L; r[i] *= R; }
+    } else if (volume && channels === 2 && track.pan) {
+      const [L, R] = panGains(track.pan); const l = out.channels[0], r = out.channels[1];
+      for (let i = 0; i < n; i++) { l[i] *= L; r[i] *= R; }
     }
   }
   return out;

@@ -13,8 +13,8 @@ export default defineConfig({
       includeAssets: ['icons/*.svg', 'icons/*.png'],
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2,woff,webmanifest}'], maximumFileSizeToCacheInBytes: 8 * 1024 * 1024, navigateFallback: 'index.html' },
       manifest: {
-        id: './', name: 'صدى · محرر الصوت والموسيقى', short_name: 'صدى', description: 'تحرير الأصوات والموسيقى ودمج المسارات بلا إنترنت',
-        lang: 'ar', dir: 'rtl', start_url: './', scope: './', display: 'standalone', orientation: 'any', background_color: '#0f1720', theme_color: '#0f1720',
+        id: './', name: 'نغمة · الصوت والموسيقى', short_name: 'نغمة', description: 'تحرير الصوت والموسيقى وتجزئته ودمج المسارات بلا إنترنت',
+        lang: 'ar', dir: 'rtl', start_url: './', scope: './', display: 'fullscreen', display_override: ['fullscreen', 'standalone'], orientation: 'any', background_color: '#121212', theme_color: '#121212',
         categories: ['music', 'utilities'],
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },

@@ -17,7 +17,9 @@ export const app = {
   tab(id, label, tools, order = 50) { this.tabs.push({ id, label, order }); this.tabs.sort((a, b) => a.order - b.order); this.tabTools.set(id, tools); },
   /** current working range on the active track: selection, else selected clip, else whole track */
   range({ allowWhole = true } = {}) {
-    const s = state.selection; if (s && s[1] - s[0] > 0.005) return { a: s[0], b: s[1], kind: 'selection' };
+    const s = state.selection; const end = trackEnd(this.track);
+    // a selection that runs past the end of the audio (e.g. after an undo) is clipped to the audio
+    if (s && Math.min(s[1], end) - s[0] > 0.005) return { a: s[0], b: Math.min(s[1], end), kind: 'selection' };
     if (state.selectedClipId) { const f = findClip(state.project, state.selectedClipId); if (f && f.track.id === state.project.activeTrackId) return { a: f.clip.start, b: clipEnd(f.clip), kind: 'clip' }; }
     if (!allowWhole) return null;
     const e = trackEnd(this.track); return e > 0 ? { a: 0, b: e, kind: 'track' } : null;

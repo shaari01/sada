@@ -26,19 +26,51 @@ export function toast(msg, kind = 'info', ms = 2600) {
   let el = $('#toast'); if (!el) { el = h('div', { id: 'toast', role: 'status', 'aria-live': 'polite' }); document.body.append(el); }
   el.textContent = msg; el.className = 'show ' + kind; clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.className = ''), ms);
 }
-/** Modal dialog. actions: [{label, value, primary, danger}] → resolves with value (or null on cancel). */
-export function dialog({ title, body, actions = [{ label: 'تم', value: true, primary: true }], wide = false, onOpen }) {
+/**
+ * Modal dialog. actions: [{label, value, primary, danger}] → resolves with value (or null on cancel).
+ * If the body holds a live-preview bar, the dialog becomes an «isolation page»: on the phone it fills the
+ * screen with ✕ and ✓ at the top, the part alone as a large waveform (the rest faded), and the settings below.
+ * Android's back button acts like ✕ (with a confirmation on isolation pages).
+ */
+const stack = []; let ignorePop = 0;
+if (typeof window !== 'undefined') window.addEventListener('popstate', () => {
+  if (ignorePop > 0) { ignorePop--; return; }
+  const top = stack[stack.length - 1]; if (!top) return;
+  history.pushState({ naghmaDlg: true }, ''); // keep our entry until the dialog really closes
+  top.cancel();
+});
+export function dialog({ title, body, actions = [{ label: 'تم', value: true, primary: true }], wide = false, onOpen, iso: isoOpt }) {
   return new Promise((resolve) => {
-    const d = h('dialog', { class: 'dlg' + (wide ? ' wide' : ''), dir: 'rtl' });
-    const close = (v) => { d.close(); d.remove(); resolve(v); };
     const content = typeof body === 'string' ? h('div', { html: body }) : body;
+    const pv = content.classList?.contains('preview-bar') ? content : content.querySelector?.('.preview-bar');
+    const iso = isoOpt ?? !!pv;
+    const primary = actions.find((a) => a.primary); const cancelA = actions.find((a) => (a.value === false || a.value === null) && !a.primary);
+    const d = h('dialog', { class: 'dlg' + (wide ? ' wide' : '') + (iso ? ' iso' : ''), dir: 'rtl' });
+    let done = false;
+    const close = (v) => {
+      if (done) return; done = true; d.close(); d.remove();
+      const i = stack.indexOf(entry); if (i >= 0) stack.splice(i, 1);
+      if (history.state?.naghmaDlg) { ignorePop++; history.back(); }
+      resolve(v);
+    };
+    const run = async (a) => { if (a.onClick) { const keep = await a.onClick(d); if (keep === false) return; } close(typeof a.value === 'function' ? a.value(d) : a.value); };
+    const cancel = async () => {
+      if (iso && !(await confirmDlg('تجاهل التغييرات', 'تجاهل كل التغييرات والعودة؟', 'تجاهل'))) return;
+      close(cancelA ? cancelA.value : null);
+    };
+    const entry = { cancel };
+    const xBtn = h('button', { class: 'icon-btn dlg-x', type: 'button', 'aria-label': iso ? 'تجاهل' : 'إغلاق', title: iso ? 'تجاهل (✕)' : 'إغلاق', onclick: cancel }, icon('X', 22));
+    const okBtn = iso && primary ? h('button', { class: 'icon-btn dlg-ok', type: 'button', 'aria-label': 'اعتماد', title: 'اعتماد (✓)', onclick: () => run(primary) }, icon('Check', 24)) : null;
     d.append(
-      h('header', {}, h('h2', {}, title), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'إغلاق', onclick: () => close(null) }, icon('X', 22))),
+      h('header', {}, xBtn, h('h2', {}, title), okBtn),
+      iso && pv?.hero ? h('div', { class: 'iso-hero' }, pv.hero) : null,
       h('div', { class: 'dlg-body' }, content),
-      h('footer', { class: actions.length === 2 ? 'two' : '' }, ...actions.map((a) => h('button', { type: 'button', class: 'btn' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : ''), 'data-value': String(a.value), onclick: async () => { if (a.onClick) { const keep = await a.onClick(d); if (keep === false) return; } close(typeof a.value === 'function' ? a.value(d) : a.value); } }, a.primary ? icon('Check', 20) : (a.value === false || a.value === null) && !a.danger ? icon('X', 20) : null, a.label))),
+      h('footer', { class: actions.length === 2 ? 'two' : '' }, ...actions.map((a) => h('button', { type: 'button', class: 'btn' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : ''), 'data-value': String(a.value), onclick: () => (a === cancelA && iso ? cancel() : run(a)) }, a.primary ? icon('Check', 20) : (a.value === false || a.value === null) && !a.danger ? icon('X', 20) : null, a.label))),
     );
-    d.addEventListener('cancel', (e) => { e.preventDefault(); close(null); });
-    document.body.append(d); d.showModal(); onOpen?.(d);
+    d.addEventListener('cancel', (e) => { e.preventDefault(); cancel(); });
+    document.body.append(d); d.showModal(); stack.push(entry);
+    try { history.pushState({ naghmaDlg: true }, ''); } catch {}
+    onOpen?.(d);
   });
 }
 export const confirmDlg = (title, text, ok = 'نعم') => dialog({ title, body: h('p', {}, text), actions: [{ label: 'إلغاء', value: false }, { label: ok, value: true, primary: true }] });
@@ -74,7 +106,14 @@ export function safeRange({ min, max, step = 1, value, fmt = (v) => v, onInput, 
   track.addEventListener('pointerup', end); track.addEventListener('pointercancel', end); track.addEventListener('lostpointercapture', end);
   track.addEventListener('keydown', (e) => { const k = e.key; const d = k === 'ArrowRight' || k === 'ArrowUp' ? step : k === 'ArrowLeft' || k === 'ArrowDown' ? -step : 0; if (d) { e.preventDefault(); setV(val + d); onChange?.(val); } });
   const stepBtn = (d, txt) => h('button', { type: 'button', class: 'sr-step', 'aria-label': d > 0 ? 'زيادة' : 'نقص', onclick: () => { setV(val + d); onChange?.(val); } }, txt);
-  out.onclick = async () => { const v = window.prompt(label || 'القيمة', String(val)); if (v != null && v.trim() !== '' && isFinite(+v)) { setV(+v); onChange?.(val); } };
+  // tap the value to type an exact number (inline, no browser prompt)
+  out.onclick = () => {
+    const inp = h('input', { type: 'number', class: 'sr-edit', inputmode: 'decimal', step: 'any', value: String(val), 'aria-label': label || 'القيمة' });
+    let fin = false; const done = (ok) => { if (fin || !inp.isConnected) return; fin = true; const v = parseFloat(String(inp.value).replace('٫', '.')); inp.replaceWith(out); if (ok && isFinite(v)) { setV(v); onChange?.(val); } };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); done(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } });
+    inp.addEventListener('blur', () => done(true));
+    out.replaceWith(inp); inp.focus(); inp.select();
+  };
   const el = h('div', { class: 'sr' + (compact ? ' compact' : '') }, stepBtn(-step, '−'), track, stepBtn(step, '+'), out);
   render();
   el.get = () => val; el.set = (v) => { val = snapV(+v); render(); }; el.setSilently = el.set;

@@ -7,6 +7,7 @@ export function testWav(seconds = 6, sr = 44100, freqs = [220, 330]) {
 export async function openApp(page) {
   const errors = []; page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto('./'); await page.waitForFunction(() => window.sada?.project);
+  await page.locator('#home [data-home="new"]').click(); await page.waitForFunction(() => document.getElementById('home').hidden);
   return errors;
 }
 export async function importWav(page, name = 'song.wav', buf = testWav()) {
@@ -21,5 +22,11 @@ export async function dragSelect(page, fromFrac, toFrac) {
   await page.mouse.move(box.x + box.width * ((fromFrac + toFrac) / 2), y, { steps: 4 });
   await page.mouse.move(box.x + box.width * toFrac, y, { steps: 4 }); await page.mouse.up();
 }
-export const tool = (page, id) => page.locator(`#toolbar [data-action="${id}"]`).click();
-export const tab = (page, id) => page.locator(`#tabs [data-tab="${id}"]`).click();
+export async function tool(page, id) {
+  const t = await page.evaluate((i) => window.sada.toolTab(i), id);
+  if (t && !(await page.locator(`#tabs [data-tab="${t}"][aria-selected="true"]`).count())) await page.locator(`#tabs [data-tab="${t}"]`).click();
+  await page.locator(`#toolbar [data-action="${id}"]`).click();
+}
+/** v1 tab ids are gone; tool() now opens the right tab by itself */
+export async function tab(page, id) { const l = page.locator(`#tabs [data-tab="${id}"]`); if (await l.count()) await l.click(); }
+export async function newProject(page) { await page.locator('#homeBtn').click(); await page.locator('#home [data-home="new"]').click(); await page.waitForFunction(() => document.getElementById('home').hidden); }

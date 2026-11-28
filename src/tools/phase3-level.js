@@ -55,7 +55,7 @@ export function setup(app) {
   }
   A.fadeIn = () => fade('in');
   A.fadeOut = () => fade('out');
-  A.envTool = () => { app.timeline.tool = app.timeline.tool === 'envelope' ? 'select' : 'envelope'; app.timeline.redraw(); app.renderToolbar(); if (app.timeline.tool === 'envelope') toast('خط الغلاف: المس لإضافة نقطة، واسحبها لأعلى وأسفل، والمس مرتين لحذفها'); };
+  A.envTool = () => { const on = app.timeline.tool === 'envelope' && app.timeline.envKey !== 'panEnv'; app.timeline.tool = on ? 'select' : 'envelope'; app.timeline.envKey = 'envelope'; app.timeline.redraw(); app.renderToolbar(); if (app.timeline.tool === 'envelope') toast('خط الغلاف: المس لإضافة نقطة، واسحبها لأعلى وأسفل، والمس مرتين لحذفها'); };
   A.envClear = async () => { if (!app.track.envelope.length) return toast('لا يوجد غلاف في هذا المسار'); if (await confirmDlg('مسح خط الغلاف', 'إعادة مستوى هذا المسار إلى 100% ثابتًا؟')) { const tid = app.track.id; app.commit('مسح الغلاف', (p) => { getTrack(p, tid).envelope = []; }); } };
   A.duck = async () => {
     const p = app.project;

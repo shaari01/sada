@@ -1,7 +1,7 @@
 import { uid } from './ids.js';
 import { shiftEnv } from './envelope.js';
 
-export const TRACK_COLORS = ['#2f80ed', '#eb5757', '#27ae60', '#f2994a', '#9b51e0', '#00a3a3', '#d4a017', '#e84393'];
+export const TRACK_COLORS = ['#4FC3F7', '#F7A55C', '#8DB600', '#C98BD9', '#E6B422', '#ff6b6b', '#26a69a', '#e84393'];
 export const EPS = 1e-6;
 
 export function newProject(name = 'مشروع جديد', sampleRate = 48000) {

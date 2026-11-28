@@ -55,7 +55,7 @@ export async function loadProject(id) {
   emit('project'); emit('loaded');
   return true;
 }
-export async function listProjects() { const all = await dbAll('projects'); return all.map((r) => ({ id: r.project.id, name: r.project.name, updated: r.updated, tracks: r.project.tracks.length })).sort((a, b) => b.updated - a.updated); }
+export async function listProjects() { const all = await dbAll('projects'); return all.map((r) => ({ id: r.project.id, name: r.project.name, updated: r.updated, tracks: r.project.tracks.length, thumb: r.project.thumb })).sort((a, b) => b.updated - a.updated); }
 export async function deleteProject(id) {
   const rec = await dbGet('projects', id); await dbDel('projects', id);
   // garbage-collect sources not used by any other project

@@ -1,14 +1,14 @@
 import { test, expect } from '@playwright/test';
-import { openApp, importWav, tool, tab, testWav, dragSelect } from './util.js';
+import { openApp, importWav, tool, tab, testWav, dragSelect, newProject } from './util.js';
 
-async function newProj(page) { await page.locator('#topActions [aria-label="المشاريع"]').click(); await page.locator('dialog .btn.primary').first().click(); }
+async function newProj(page) { await newProject(page); }
 const last = (page) => page.evaluate(() => window.sada.state.undo.at(-1)?.label);
 
 test('phase 6: every effect applies with preview', async ({ page }) => {
   const errors = await openApp(page); await newProj(page);
   await importWav(page, 'voice.wav', testWav(6));
   await tab(page, 'fx');
-  for (const [id, label] of [['amplify', 'تضخيم'], ['normalize', 'تطبيع'], ['compressor', 'ضاغط (Compressor)'], ['eq', 'معادل الصوت'], ['echo', 'صدى (Echo)'], ['reverb', 'تردد (Reverb)'], ['denoise', 'إزالة الضوضاء'], ['hum', 'إزالة الطنين']]) {
+  for (const [id, label] of [['amplify', 'تضخيم'], ['normalize', 'تطبيع'], ['compressor', 'ضاغط (Compressor)'], ['eq', 'معادل متقدم'], ['echo', 'صدى (Echo)'], ['reverb', 'تردد (Reverb)'], ['denoise', 'إزالة الضوضاء'], ['hum', 'إزالة الطنين']]) {
     await dragSelect(page, 0.1, 0.5);
     await tool(page, id);
     if (id === 'reverb') { await page.locator('dialog .seg button', { hasText: 'مسجد' }).click(); await page.waitForFunction(() => window.sada.player.playing && window.sada.player.preview); await page.screenshot({ path: 'test-results/ui-preview.png' }); }
@@ -36,7 +36,7 @@ test('phase 6: record over music with the (fake) microphone', async ({ page, con
 test('phase 6: song separation, karaoke, formats, ringtone, send to video', async ({ page }) => {
   const errors = await openApp(page); await newProj(page);
   await importWav(page, 'song.wav', testWav(5));
-  await tab(page, 'rec'); await tool(page, 'separate'); await page.locator('dialog .btn.primary').click();
+  await tool(page, 'separate'); await page.locator('dialog .seg button', { hasText: 'الطبول' }).click(); await page.locator('dialog .btn.primary').click();
   await page.waitForFunction(() => window.sada.project.tracks.length === 5, null, { timeout: 60000 });
   expect(await page.evaluate(() => window.sada.project.tracks.map((t) => t.name))).toEqual(['song', 'الصوت البشري', 'الطبول', 'الباص', 'البقية']);
   await page.screenshot({ path: 'test-results/p6-stems.png' });
@@ -44,7 +44,8 @@ test('phase 6: song separation, karaoke, formats, ringtone, send to video', asyn
   const diff = await page.evaluate(async () => { const s = window.sada; const a = await s.renderMixdown({ trackFilter: (t) => t.name !== 'song' }); const b = await s.renderMixdown({ trackFilter: (t) => t.name === 'song' }); let m = 0; for (let i = 2000; i < a.channels[0].length - 2000; i += 97) m = Math.max(m, Math.abs(a.channels[0][i] - b.channels[0][i])); return m; });
   expect(diff).toBeLessThan(0.02);
   await page.keyboard.press('Control+z');
-  await tool(page, 'karaoke'); await page.locator('dialog .btn.primary').click(); await page.waitForFunction(() => window.sada.state.undo.at(-1)?.label.includes('كاريوكي'));
+  // without stems, «الموسيقى فقط» falls back to the quick centre-removal
+  await tool(page, 'keepMusic'); await page.locator('dialog .btn.primary').click(); await page.waitForFunction(() => window.sada.state.undo.at(-1)?.label.includes('كاريوكي'));
   // export formats available in this browser
   await tab(page, 'export');
   await tool(page, 'export');
