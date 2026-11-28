@@ -14,6 +14,7 @@ import { audioCtx } from './audio/engine.js';
 import { TABS, TOOL_INDEX } from './ui/toolmap.js';
 import { applyUI, onUIChange, uiMode } from './ui/layout.js';
 import { setupHome, goFullscreen } from './ui/home.js';
+import { setupDesktop, keyMap, comboOf } from './ui/desktop.js';
 
 const modules = import.meta.glob('./tools/phase*.js', { eager: true });
 
@@ -164,22 +165,14 @@ app.onChange((kind) => {
 
 // ---------- keyboard ----------
 window.addEventListener('keydown', (e) => {
-  if (e.target.closest('input, textarea, dialog')) return;
-  const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey;
-  if (c && k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
-  else if (c && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); redo(); }
-  else if (c && k === 'c') app.actions.copy(); else if (c && k === 'x') app.actions.cut(); else if (c && k === 'v') app.actions.paste();
-  else if (c && k === 'a') { e.preventDefault(); app.actions.selectAll(); }
-  else if (k === 'delete' || k === 'backspace') app.actions.del();
-  else if (k === ' ') { e.preventDefault(); app.player.playing ? app.actions.pause() : app.actions.play(); }
-  else if (k === 'm') app.actions.marker();
-  else if (c && k === 's') { e.preventDefault(); app.actions.save(); }
-  else if (c && k === 'o') { e.preventDefault(); app.actions.open(); }
-  else if (c && k === 'e') { e.preventDefault(); app.actions.export(); }
-  else if (c && k === 'd') { e.preventDefault(); app.actions.dupPart?.(); }
-  else if (!c && k === 's') app.actions.split();
-  else if (!c && k === 'l') app.actions.loopSelection();
-  else if (k === '+' || k === '=') tl.zoom(1.5); else if (k === '-') tl.zoom(0.66);
+  if (e.target.closest('input, textarea, dialog, select')) return;
+  const combo = comboOf(e); if (!combo) return;
+  const km = keyMap(); const id = Object.keys(km).find((k) => km[k] && km[k].toUpperCase() === combo.toUpperCase());
+  const run = { play: () => (app.player.playing ? app.actions.pause() : app.actions.play()), undo: () => undo(), redo: () => redo() };
+  if (id && (run[id] || app.actions[id])) { e.preventDefault(); (run[id] || app.actions[id])(); return; }
+  if (combo === 'Ctrl+Shift+Z') { e.preventDefault(); redo(); }
+  else if (combo === 'Backspace') app.actions.del();
+  else if (combo === '+' || combo === '=' || combo === 'Shift++') tl.zoom(1.5); else if (combo === '-') tl.zoom(0.66);
 });
 
 // ---------- files: input, drag & drop, launch queue (open-with on Windows) ----------
@@ -193,6 +186,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 // ---------- boot ----------
 setupHome(app);
+setupDesktop(app);
 onUIChange(() => { tl.layout(); renderCardsNow(); setTimeout(() => tl.fit(), 30); });
 async function boot() {
   renderTabs();

@@ -191,6 +191,7 @@ export class Timeline {
     return best;
   }
   _down(e) {
+    if (e.button === 2) return; // right-click opens the context menu and keeps the selection
     this.over.setPointerCapture(e.pointerId);
     this.pointers.set(e.pointerId, this._local(e));
     if (this.pointers.size === 2) {
