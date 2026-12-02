@@ -7,28 +7,20 @@
   <meta name="description" content="نغمة: تحرير الصوت والموسيقى وتجزئته ودمج المسارات بلا إنترنت" />
   <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <title>نغمة · الصوت والموسيقى</title>
+  <title>نغمة</title>
 </head>
 <body class="at-home">
   <div id="app">
-    <header class="topbar">
-      <button id="homeBtn" class="icon-btn" type="button" aria-label="الشاشة الأم" title="الشاشة الأم"></button>
-      <button id="projName" class="proj-name" type="button" title="اسم المشروع (اضغط لتغييره)">مشروع جديد</button>
-      <span id="saveState" class="save-state" aria-live="polite"></span>
-      <div class="top-actions" id="topActions"></div>
-    </header>
-    <nav class="menubar" id="menubar" aria-label="القائمة"></nav>
-    <nav class="tabs" id="tabs" role="tablist" aria-label="التبويبات"></nav>
+    <header class="topbar" id="topbar"></header>
     <main id="main">
-      <section id="timeline" aria-label="الموجة الصوتية"></section>
+      <div id="isoHero" class="iso-hero" hidden></div>
+      <section id="timeline" aria-label="الموجة"></section>
+      <span id="timeBadge" class="time-badge" data-testid="time">0:00.00</span>
     </main>
-    <div class="transport" id="transport"></div>
-    <div class="toolbar" id="toolbar" role="toolbar" aria-label="أدوات التبويب"></div>
-    <aside class="side" id="side">
-      <section id="cards" class="cards" aria-label="الأجزاء"></section>
-      <section id="props" class="props" aria-label="الخصائص"></section>
-    </aside>
-    <footer class="statusbar" id="statusbar"></footer>
+    <section id="iso" class="iso" hidden aria-label="أوامر الأداة"></section>
+    <div class="toolbar" id="toolbar" role="toolbar" aria-label="الأدوات"></div>
+    <div class="layers" id="layers" aria-label="الطبقات"></div>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="التبويبات"></nav>
   </div>
   <div id="home" class="home"></div>
   <input type="file" id="fileInput" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.oga,.opus,.flac,.aac,.webm,.mp4" multiple hidden />

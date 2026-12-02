@@ -1,100 +1,98 @@
-// خريطة الأدوات (الإصدار 2): التبويبات الثمانية وأدواتها، مع سطر الشرح والاختصار.
-// المصدر الوحيد للشريط السفلي، وعمود الأدوات في التابلت، والقائمة النصية في اللابتوب، ودليل الأدوات.
+// خريطة الأدوات (نموذج «كلمة»): أربعة تبويبات حسب نوع العمل، وفي كل تبويب أدواته الرئيسية،
+// ولكل أداة أوامرها (تظهر في صف صفحة العزل وفي القائمة السياقية).
+// الأسماء كلمة واحدة تظهر فقط عند الضغط المطوّل. والشرح (hint) لا يظهر في البرنامج، بل في ملفي الدليل.
 export const TABS = [
   { id: 'edit', label: 'تحرير', icon: 'Scissors', tools: [
-    { id: 'selectTool', icon: 'MousePointer2', label: 'تحديد', hint: 'اسحب على الموجة لتحديد جزء منها.' },
     { id: 'cut', icon: 'Scissors', label: 'قص', hint: 'يحذف المحدد ويحفظه للصق.', key: 'Ctrl+X' },
-    { id: 'copy', icon: 'Copy', label: 'نسخ', hint: 'ينسخ المحدد للصق في مكان آخر.', key: 'Ctrl+C' },
+    { id: 'copy', icon: 'Copy', label: 'نسخ', hint: 'ينسخ المحدد.', key: 'Ctrl+C' },
     { id: 'paste', icon: 'ClipboardPaste', label: 'لصق', hint: 'يلصق المنسوخ عند المؤشر.', key: 'Ctrl+V' },
     { id: 'del', icon: 'Trash2', label: 'حذف', hint: 'يحذف المحدد ويصل ما قبله بما بعده.', key: 'Delete' },
-    { id: 'shorten', icon: 'Shrink', label: 'تقصير بتلاشٍ', hint: 'يحذف المحدد ويصل الطرفين بتلاشٍ متقاطع فلا يُسمع القطع.' },
-    { id: 'trim', icon: 'Crop', label: 'إبقاء المحدد', hint: 'يحذف كل ما عدا الجزء المحدد.' },
-    { id: 'removeSilences', icon: 'Hourglass', label: 'حذف السكتات', hint: 'يكتشف الصمت الأطول من مدة تحددها ويحذفه.' },
-    { id: 'detectRepeats', icon: 'ScanSearch', label: 'كشف التكرار', hint: 'يقترح الأجزاء المتكررة في الأغنية لتحذفها.' },
-    { id: 'silence', icon: 'Minus', label: 'إدراج صمت', hint: 'يضيف صمتًا بمدة تحددها عند المؤشر.' },
-    { id: 'marker', icon: 'Flag', label: 'علامة', hint: 'يضع علامة باسم (مذهب، كوبليه…) عند المؤشر.', key: 'M' },
-    { id: 'playSelection', icon: 'Play', label: 'تشغيل المحدد', hint: 'يشغّل الجزء المحدد فقط.' },
-    { id: 'loopSelection', icon: 'Repeat', label: 'تكرار المحدد', hint: 'يعيد تشغيل المحدد بلا توقف.', key: 'L' },
-    { id: 'selectAll', icon: 'ChevronsLeftRight', label: 'تحديد الكل', hint: 'يحدد المسار كاملًا.', key: 'Ctrl+A' },
+    { id: 'split', icon: 'SquareSplitHorizontal', label: 'تقسيم', hint: 'يقسم الصوت إلى أجزاء.', key: 'S', cmds: [
+      ['cursor', 'TextCursor', 'المؤشر', 'عند المؤشر أو عند طرفي التحديد.'],
+      ['markers', 'Flag', 'العلامات', 'عند كل العلامات.'],
+      ['silences', 'Hourglass', 'السكتات', 'عند السكتات تلقائيًا.']] },
+    { id: 'dupPart', icon: 'CopyPlus', label: 'تكرار', hint: 'يضيف نسخة من الجزء المحدد بعده مباشرة.', key: 'Ctrl+D' },
+    { id: 'trim', icon: 'Crop', label: 'إبقاء', hint: 'يحذف كل ما عدا المحدد.' },
+    { id: 'shorten', icon: 'Shrink', label: 'تقصير', hint: 'يحذف المحدد ويصل الطرفين بتلاشٍ متقاطع فلا يُسمع القطع.', cmds: [['len', 'Timer', 'التلاشي', 'طول التلاشي المتقاطع.']] },
+    { id: 'removeSilences', icon: 'Hourglass', label: 'سكتات', hint: 'يكتشف الصمت الطويل ويحذفه.', cmds: [
+      ['min', 'Timer', 'المدة', 'أقل مدة للسكتة.'], ['keep', 'Minimize2', 'الباقي', 'ما يبقى من كل سكتة.'], ['thr', 'VolumeX', 'الهدوء', 'حد الهدوء بالديسيبل.'],
+      ['repeats', 'ScanSearch', 'التكرار', 'يكشف الأجزاء المكررة في الأغنية لتحذف ما تريد منها.']] },
+    { id: 'silence', icon: 'Minus', label: 'صمت', hint: 'يُدرج صمتًا عند المؤشر.', cmds: [['dur', 'Timer', 'المدة', 'مدة الصمت.']] },
+    { id: 'marker', icon: 'Flag', label: 'علامة', hint: 'علامات للتنقل والتقسيم.', key: 'M', cmds: [
+      ['add', 'BookmarkPlus', 'إضافة', 'علامة عند المؤشر.'], ['prev', 'ChevronRight', 'السابقة', 'الانتقال إلى العلامة السابقة.'], ['next', 'ChevronLeft', 'التالية', 'الانتقال إلى العلامة التالية.'],
+      ['sel', 'Brackets', 'تحديد', 'تحديد ما بين العلامة والتي تليها.'], ['ren', 'Pencil', 'تسمية', 'تسمية العلامة.'], ['delm', 'BookmarkX', 'حذف', 'حذف العلامة.']] },
   ] },
-  { id: 'parts', label: 'أجزاء', icon: 'Blocks', tools: [
-    { id: 'split', icon: 'SquareSplitHorizontal', label: 'تقسيم', hint: 'يقسم الصوت عند المؤشر (أو عند طرفي التحديد).', key: 'S' },
-    { id: 'splitAuto', icon: 'Split', label: 'تقسيم تلقائي', hint: 'يقسم عند العلامات أو عند السكتات تلقائيًا.' },
-    { id: 'partMenu', icon: 'EllipsisVertical', label: 'خيارات الجزء', hint: 'سرعة الجزء المحدد، ومستواه، وتلاشيه، وتكراره، ونسخه، وحذفه، وكتمه.' },
-    { id: 'dupPart', icon: 'CopyPlus', label: 'تكرار الجزء', hint: 'يضيف نسخة من الجزء بعده مباشرة.', key: 'Ctrl+D' },
-    { id: 'moveTool', icon: 'Move', label: 'تحريك', hint: 'اسحب الأجزاء على الموجة لتغيير موضعها أو مسارها.' },
-    { id: 'addTrack', icon: 'Plus', label: 'مسار جديد', hint: 'يضيف مسارًا فارغًا يُسمع مع البقية.' },
-    { id: 'importTrack', icon: 'FilePlus', label: 'ملف في مسار', hint: 'يفتح ملفًا صوتيًا في مسار جديد.' },
-    { id: 'mainBg', icon: 'Layers', label: 'رئيسي / خلفية', hint: 'تحدد المسار الرئيسي فيُخفض مسار الخلفية تحته تلقائيًا.' },
-    { id: 'crossfade', icon: 'Merge', label: 'تلاشٍ متقاطع', hint: 'يدمج نهاية جزء ببداية الذي يليه بنعومة.' },
-    { id: 'detectBpm', icon: 'Timer', label: 'الإيقاع', hint: 'يكتشف سرعة الإيقاع (BPM) أو تنقرها بيدك.' },
-    { id: 'grid', icon: 'Grid3x3', label: 'الشبكة', hint: 'يُظهر خطوط النبضات على الموجة.' },
-    { id: 'magnet', icon: 'Magnet', label: 'الالتصاق', hint: 'يلصق الأجزاء والتحديد بخطوط الشبكة.' },
-    { id: 'snapClip', icon: 'AudioLines', label: 'محاذاة', hint: 'يحاذي بداية الجزء مع أقرب نبضة.' },
-    { id: 'matchTempo', icon: 'Gauge', label: 'مطابقة السرعة', hint: 'يجعل سرعة المقطع المضاف مثل سرعة المسار الرئيسي.' },
-    { id: 'matchKey', icon: 'Music', label: 'مطابقة المقام', hint: 'ينقل طبقة المقطع المضاف ليوافق مقام المسار الرئيسي.' },
-    { id: 'renameTrack', icon: 'Pencil', label: 'تسمية المسار', hint: 'يغيّر اسم المسار النشط.' },
-    { id: 'dupTrack', icon: 'Copy', label: 'تكرار المسار', hint: 'ينسخ المسار النشط بكل أجزائه.' },
-    { id: 'delTrack', icon: 'X', label: 'حذف المسار', hint: 'يحذف المسار النشط.' },
+  { id: 'fx', label: 'مؤثرات', icon: 'Sparkles', tools: [
+    { id: 'speed', icon: 'Gauge', label: 'سرعة', hint: 'تغيير السرعة بالنسبة المئوية، مع بقاء الطبقة أو تغيرها.', cmds: [
+      ['p-20', '', '−20%', ''], ['p-10', '', '−10%', ''], ['p-5', '', '−5%', ''], ['p-2', '', '−2%', ''], ['p2', '', '+2%', ''], ['p5', '', '+5%', ''], ['p10', '', '+10%', ''], ['p20', '', '+20%', 'نسب جاهزة.'],
+      ['pct', 'Percent', 'نسبة', 'نسبة مخصصة.'], ['tape', 'Disc3', 'الطبقة', 'تتغير الطبقة مع السرعة (مثل الشريط القديم).'], ['dur', 'Clock', 'المدة', 'مطابقة مدة محددة بالثواني.'],
+      ['from', 'ArrowDownRight', 'البداية', 'سرعة تدريجية: سرعة البداية.'], ['to', 'ArrowUpLeft', 'النهاية', 'سرعة تدريجية: سرعة النهاية.'], ['curve', 'Spline', 'منحنى', 'منحنى سرعة ترسمه بإصبعك.'], ['pitch', 'Music2', 'نغمة', 'تغيير الطبقة وحدها بأنصاف النغمات.']] },
+    { id: 'fade', icon: 'Sunset', label: 'تلاشٍ', hint: 'تلاشي الدخول والخروج، والتدرج إلى مستوى محدد، والتلاشي المتقاطع بين جزأين.', cmds: [
+      ['in', 'TrendingUp', 'دخول', 'يبدأ الصوت من الصمت.'], ['out', 'TrendingDown', 'خروج', 'ينتهي الصوت إلى الصمت.'], ['len', 'Timer', 'المدة', 'مدة التلاشي.'],
+      ['ramp', 'ChartNoAxesCombined', 'تدرج', 'تدرج إلى مستوى محدد ثم البقاء عليه.'], ['rfrom', 'ArrowDownRight', 'من', 'مستوى البداية.'], ['rto', 'ArrowUpLeft', 'إلى', 'المستوى الجديد.'],
+      ['xfade', 'Blend', 'متقاطع', 'تلاشٍ متقاطع مع الجزء التالي.'], ['shape', 'Spline', 'الشكل', 'خطي، ناعم، سريع ثم بطيء، بطيء ثم سريع.']] },
+    { id: 'level', icon: 'Volume2', label: 'مستوى', hint: 'رفع الصوت وخفضه، والتطبيع، والضاغط، وخط الغلاف.', cmds: [
+      ['gain', 'Volume1', 'رفع', 'رفع أو خفض بالديسيبل.'], ['norm', 'ChartColumnBig', 'تطبيع', 'رفع أعلى قمة إلى مستوى محدد.'],
+      ['comp', 'FoldVertical', 'ضاغط', 'يقرّب الأصوات العالية والمنخفضة.'], ['cth', 'ArrowDownToLine', 'العتبة', 'عتبة الضاغط.'], ['cra', 'Divide', 'النسبة', 'نسبة الضاغط.'], ['cmk', 'ArrowUpToLine', 'التعويض', 'تعويض المستوى بعد الضغط.'],
+      ['env', 'Activity', 'غلاف', 'خط الغلاف: نقاط تسحبها لرفع الصوت وخفضه عبر الزمن.'], ['envx', 'Eraser', 'مسح', 'مسح خط الغلاف.']] },
+    { id: 'eq', icon: 'SlidersVertical', label: 'ضبط', hint: 'المعادل: ضخم ووسط وحاد، وقوالب الآلات، وعشرة نطاقات.', cmds: [
+      ['bass', 'AudioLines', 'ضخم', ''], ['mid', 'AudioWaveform', 'وسط', ''], ['treble', 'Activity', 'حاد', 'المعادل البسيط.'],
+      ['drumsUp', 'Drum', 'طبول', 'إبراز الطبول.'], ['drumsDown', 'Drumstick', 'هادئ', 'تخفيف الطبول.'], ['violin', 'Guitar', 'كمان', 'إبراز الكمان.'], ['piano', 'Piano', 'بيانو', 'إبراز البيانو.'], ['clear', 'Mic', 'صوت', 'صوت أوضح.'],
+      ['bassUp', 'Speaker', 'باص', 'باص أقوى.'], ['deharsh', 'Ear', 'نعومة', 'تخفيف الحدة المزعجة.'], ['phone', 'Phone', 'هاتف', 'صوت هاتف.'], ['radio', 'Radio', 'راديو', 'راديو قديم.'], ['amount', 'Percent', 'القوة', 'قوة القالب.'],
+      ['bands', 'SlidersHorizontal', 'نطاقات', 'المعادل المتقدم بعشرة نطاقات (31 هرتز إلى 16 ك.هرتز).']] },
+    { id: 'space', icon: 'Headphones', label: 'تموج', hint: 'التوزيع بين السماعتين، والتموج التلقائي، وخط التوزيع، والاتساع.', cmds: [
+      ['pan', 'MoveHorizontal', 'توزيع', 'يمين أو يسار (للمسار أو للجزء المحدد).'], ['auto', 'Waves', 'تموج', 'تموج تلقائي بين السماعتين.'], ['rate', 'Gauge', 'السرعة', 'سرعة التموج.'],
+      ['beat', 'Metronome', 'الإيقاع', 'التموج مع الإيقاع.'], ['depth', 'ArrowDownUp', 'العمق', 'عمق التموج.'], ['width', 'UnfoldHorizontal', 'اتساع', 'تضييق الصوت أو توسيعه.'],
+      ['penv', 'Spline', 'خط', 'خط التوزيع عبر الزمن.'], ['penvx', 'Eraser', 'مسح', 'مسح خط التوزيع.']] },
+    { id: 'echo', icon: 'Repeat2', label: 'صدى', hint: 'تكرار الصوت بعد زمن محدد.', cmds: [['time', 'Timer', 'الزمن', ''], ['fb', 'Repeat', 'التكرار', ''], ['mix', 'Blend', 'القوة', '']] },
+    { id: 'reverb', icon: 'Church', label: 'تردد', hint: 'إحساس المكان: غرفة، قاعة، مسجد، فضاء.', cmds: [
+      ['room', 'Sofa', 'غرفة', ''], ['hall', 'Building2', 'قاعة', ''], ['mosque', 'Landmark', 'مسجد', ''], ['spacev', 'Rocket', 'فضاء', ''], ['mix', 'Blend', 'القوة', 'قوة التردد.']] },
+    { id: 'noise', icon: 'Wind', label: 'ضوضاء', hint: 'إزالة الضوضاء الثابتة وطنين الكهرباء.', cmds: [
+      ['denoise', 'Wind', 'ضوضاء', 'إزالة الضوضاء الثابتة (مروحة، هسهسة).'], ['strength', 'Gauge', 'القوة', 'قوة الإزالة.'],
+      ['hum', 'Zap', 'طنين', 'إزالة طنين الكهرباء (تلقائي).'], ['h60', '', '60', 'طنين 60 هرتز.'], ['h50', '', '50', 'طنين 50 هرتز.']] },
+    { id: 'reverse', icon: 'FlipHorizontal2', label: 'عكس', hint: 'يعكس المحدد فيُسمع من آخره إلى أوله.' },
   ] },
-  { id: 'speed', label: 'السرعة', icon: 'Gauge', tools: [
-    { id: 'speed', icon: 'Percent', label: 'نسبة السرعة', hint: 'أزرار ±2% و±5% و±10% و±20%، أو أي نسبة تكتبها.' },
-    { id: 'matchDuration', icon: 'Clock', label: 'مطابقة مدة', hint: 'تكتب المدة المطلوبة بالثواني فيحسب البرنامج النسبة.' },
-    { id: 'gradual', icon: 'TrendingUp', label: 'سرعة تدريجية', hint: 'تتغير السرعة من نسبة إلى أخرى عبر المحدد.' },
-    { id: 'speedCurve', icon: 'Spline', label: 'منحنى السرعة', hint: 'تسارع ثم تباطؤ بمنحنى ترسمه.' },
-    { id: 'pitch', icon: 'Music2', label: 'الطبقة وحدها', hint: 'يرفع الطبقة أو يخفضها بأنصاف النغمات دون تغيير السرعة.' },
+  { id: 'track', label: 'مسار', icon: 'Rows2', tools: [
+    { id: 'add', icon: 'Plus', label: 'إضافة', hint: 'إضافة مسار: فارغ، أو من ملف، أو بالتسجيل.', cmds: [
+      ['empty', 'Square', 'فارغ', 'مسار فارغ.'], ['file', 'FilePlus2', 'ملف', 'ملف صوتي في مسار جديد.'], ['rec', 'Mic', 'تسجيل', 'تسجيل بالميكروفون فوق المسارات الأخرى.']] },
+    { id: 'mainBg', icon: 'Crown', label: 'رئيسي', hint: 'المسار المحدد رئيسي، والآخر خلفية تنخفض تلقائيًا تحته.', cmds: [['lvl', 'Volume1', 'الخلفية', 'مستوى الخلفية تحت الرئيسي.'], ['sens', 'Ear', 'الحساسية', '']] },
+    { id: 'trackLevel', icon: 'SlidersHorizontal', label: 'مستوى', hint: 'مستوى المسار، وتوزيعه، وكتمه، ولونه، واسمه.', cmds: [
+      ['vol', 'Volume2', 'المستوى', ''], ['tpan', 'MoveHorizontal', 'توزيع', ''], ['mute', 'VolumeX', 'كتم', ''], ['solo', 'Headphones', 'منفرد', ''], ['color', 'Palette', 'لون', 'لون المسار (ثلاثة منزلقات).'],
+      ['rename', 'Pencil', 'اسم', ''], ['dupt', 'CopyPlus', 'تكرار', 'تكرار المسار.'], ['delt', 'Trash2', 'حذف', 'حذف المسار.']] },
+    { id: 'merge', icon: 'Merge', label: 'دمج', hint: 'يدمج المسارات المسموعة في مسار واحد (ملف واحد)، وتُكتم الأصول.' },
+    { id: 'rhythm', icon: 'Metronome', label: 'إيقاع', hint: 'اكتشاف الإيقاع والمقام، والشبكة، والمحاذاة مع الإيقاع.', cmds: [
+      ['bpm', 'Timer', 'اكتشاف', 'اكتشاف الإيقاع والمقام.'], ['grid', 'Grid3x3', 'شبكة', ''], ['magnet', 'Magnet', 'التصاق', ''], ['tempo', 'Gauge', 'سرعة', 'مطابقة سرعة الجزء مع إيقاع الأغنية.'],
+      ['key', 'Music', 'مقام', 'مطابقة طبقة الجزء مع مقام الأغنية.'], ['snap', 'AlignHorizontalJustifyStart', 'محاذاة', 'محاذاة الجزء مع أقرب نبضة.']] },
+    { id: 'moveTool', icon: 'Move', label: 'تحريك', hint: 'سحب الأجزاء زمنيًا أو إلى المسار الآخر.' },
   ] },
-  { id: 'level', label: 'المستوى', icon: 'Volume2', tools: [
-    { id: 'ramp', icon: 'TrendingDown', label: 'تدرج إلى مستوى', hint: 'يرفع الصوت أو يخفضه إلى نسبة تحددها خلال مدة تحددها.' },
-    { id: 'envTool', icon: 'Activity', label: 'خط الغلاف', hint: 'نقاط على الموجة ترفع المستوى وتخفضه.' },
-    { id: 'envClear', icon: 'Eraser', label: 'مسح الغلاف', hint: 'يحذف كل نقاط الغلاف في المسار.' },
-    { id: 'fadeIn', icon: 'TrendingUp', label: 'تلاشي دخول', hint: 'يبدأ الصوت من الهدوء ويرتفع.' },
-    { id: 'fadeOut', icon: 'TrendingDown', label: 'تلاشي خروج', hint: 'ينخفض الصوت حتى يختفي في النهاية.' },
-    { id: 'amplify', icon: 'Volume2', label: 'تضخيم', hint: 'يرفع مستوى المحدد أو يخفضه بالديسيبل.' },
-    { id: 'normalize', icon: 'BarChart3', label: 'تطبيع', hint: 'يرفع الصوت حتى أعلى قمة دون تشويه.' },
-    { id: 'compressor', icon: 'Shrink', label: 'ضاغط', hint: 'يقرّب الأصوات العالية من المنخفضة.' },
-    { id: 'duck', icon: 'Headphones', label: 'خفض عند الكلام', hint: 'يخفض الموسيقى تلقائيًا كلما ظهر الكلام في مسار آخر.' },
-  ] },
-  { id: 'tone', label: 'ضبط النغمات', icon: 'SlidersVertical', tools: [
-    { id: 'eqSimple', icon: 'SlidersVertical', label: 'معادل بسيط', hint: 'ثلاثة منزلقات: الضخم، والوسط، والحاد.' },
-    { id: 'eqPresets', icon: 'Guitar', label: 'قوالب الآلات', hint: 'إبراز الطبول أو الكمان أو البيانو، وتخفيف الحدة، وغيرها.' },
-    { id: 'eq', icon: 'SlidersHorizontal', label: 'معادل متقدم', hint: 'عشرة نطاقات تضبط كل واحد منها.' },
-    { id: 'denoise', icon: 'Wind', label: 'إزالة الضوضاء', hint: 'يخفض الضوضاء الثابتة كالمروحة والهسهسة.' },
-    { id: 'hum', icon: 'Zap', label: 'إزالة الطنين', hint: 'يزيل طنين الكهرباء (50 أو 60 هرتز).' },
-  ] },
-  { id: 'space', label: 'فضاء', icon: 'Headphones', tools: [
-    { id: 'pan', icon: 'MoveHorizontal', label: 'التوزيع', hint: 'يضع الصوت يمينًا أو يسارًا أو في الوسط، للمسار أو للجزء.' },
-    { id: 'autoPan', icon: 'Repeat2', label: 'التموج', hint: 'يتنقل الصوت بين السماعتين بسرعة وعمق تحددهما أو مع الإيقاع.' },
-    { id: 'panEnvTool', icon: 'Spline', label: 'خط التوزيع', hint: 'نقاط تحدد موضع الصوت يمينًا ويسارًا عبر الزمن.' },
-    { id: 'panEnvClear', icon: 'Eraser', label: 'مسح خط التوزيع', hint: 'يعيد المسار إلى الوسط بحذف نقاط خط التوزيع.' },
-    { id: 'width', icon: 'ChevronsLeftRight', label: 'الاتساع', hint: 'يجعل الصوت أضيق أو أوسع بين السماعتين.' },
-    { id: 'echo', icon: 'Repeat', label: 'صدى', hint: 'تكرار الصوت بعد تأخير: الزمن، والتكرار، والقوة.' },
-    { id: 'reverb', icon: 'Church', label: 'تردد', hint: 'غرفة، قاعة، مسجد، فضاء، وغرفك المضافة.' },
-    { id: 'reverse', icon: 'FlipHorizontal2', label: 'عكس', hint: 'يقلب المحدد فيُسمع من آخره إلى أوله.' },
-  ] },
-  { id: 'separate', label: 'فصل', icon: 'GitFork', tools: [
-    { id: 'separate', icon: 'GitFork', label: 'فصل الأغنية', hint: 'يفصل صوت المغني عن الموسيقى (ومعها الطبول والباص).' },
-    { id: 'stemLevels', icon: 'SlidersVertical', label: 'المغني والموسيقى', hint: 'منزلقان لمستوى المغني ومستوى الموسيقى بعد الفصل.' },
-    { id: 'keepMusic', icon: 'Music', label: 'الموسيقى فقط', hint: 'يكتم صوت المغني ويبقي الموسيقى.' },
-    { id: 'keepVocals', icon: 'MicVocal', label: 'المغني فقط', hint: 'يبقي صوت المغني لاستخدامه على موسيقى أخرى.' },
-    { id: 'importStems', icon: 'FilePlus', label: 'استيراد مفصولة', hint: 'يفتح مسارات فصلتها ببرنامج Demucs على اللابتوب.' },
-  ] },
-  { id: 'home', label: 'الرئيسية', icon: 'House', tools: [
-    { id: 'goHome', icon: 'House', label: 'الشاشة الأم', hint: 'مشروع جديد، ومشاريعي، وفتح ملف، والإعدادات.' },
-    { id: 'newProject', icon: 'FilePlus2', label: 'جديد', hint: 'يبدأ مشروعًا فارغًا.' },
-    { id: 'open', icon: 'FolderOpen', label: 'فتح', hint: 'يفتح ملفًا صوتيًا من الجهاز.', key: 'Ctrl+O' },
-    { id: 'save', icon: 'Save', label: 'حفظ', hint: 'يحفظ المشروع الآن (والحفظ تلقائي أيضًا).', key: 'Ctrl+S' },
-    { id: 'saveAs', icon: 'SaveAll', label: 'حفظ باسم', hint: 'يحفظ نسخة من المشروع باسم جديد.' },
-    { id: 'importPrograms', icon: 'FolderInput', label: 'من برامجي', hint: 'يستورد صوتًا أرسلته من برامجك الأخرى (مثل مشهد).' },
-    { id: 'record', icon: 'Mic', label: 'تسجيل', hint: 'يسجّل من الميكروفون فوق الموسيقى في مسار جديد.' },
-    { id: 'library', icon: 'Library', label: 'مكتبتي', hint: 'أصواتك وغرف التردد وقوالبك: تضيفها وتحذفها.' },
-    { id: 'export', icon: 'Download', label: 'تصدير', hint: 'MP3 أو WAV أو M4A أو OGG، للمشروع أو للمحدد.', key: 'Ctrl+E' },
-    { id: 'exportStems', icon: 'Layers', label: 'كل مسار منفصلًا', hint: 'يصدّر كل مسار في ملف داخل ملف ZIP.' },
-    { id: 'ringtone', icon: 'Bell', label: 'نغمة رنين', hint: 'مقطع قصير بتلاشٍ في أوله وآخره.' },
-    { id: 'sendVideo', icon: 'Send', label: 'إلى الفيديو', hint: 'يرسل الصوت إلى برنامج «مشهد» على الجهاز نفسه.' },
-    { id: 'share', icon: 'Share2', label: 'مشاركة', hint: 'يشارك الملف عبر تطبيقات الجهاز.' },
-    { id: 'settings', icon: 'Settings', label: 'الإعدادات', hint: 'الواجهة، والسمة، ودليل الأدوات، والاختصارات.' },
-    { id: 'quit', icon: 'LogOut', label: 'إنهاء', hint: 'يحفظ ويغلق البرنامج.' },
+  { id: 'sep', label: 'فصل', icon: 'GitFork', tools: [
+    { id: 'separate', icon: 'Split', label: 'فصل', hint: 'فصل الأغنية إلى المغني والموسيقى (أو أربعة مسارات).', cmds: [
+      ['two', '', '2', 'مغنٍّ وموسيقى.'], ['four', '', '4', 'مغنٍّ، طبول، باص، بقية.'], ['stems', 'FolderInput', 'استيراد', 'استيراد مسارات مفصولة جاهزة.']] },
+    { id: 'vocals', icon: 'MicVocal', label: 'مغنٍّ', hint: 'مستوى صوت المغني بعد الفصل.' },
+    { id: 'music', icon: 'Guitar', label: 'موسيقى', hint: 'مستوى الموسيقى بعد الفصل.' },
+    { id: 'keepVocals', icon: 'UserRound', label: 'المغني', hint: 'إبقاء صوت المغني وحده.' },
+    { id: 'keepMusic', icon: 'Music4', label: 'الموسيقى', hint: 'إبقاء الموسيقى وحدها (وقبل الفصل: حذف المركز سريعًا).' },
   ] },
 ];
+
+/** أوامر البيت (أعلى يسار الشاشة) */
+export const HOME_ITEMS = [
+  { id: 'newProject', icon: 'FilePlus2', label: 'جديد', hint: 'مشروع جديد يطلب الصوت مباشرة.' },
+  { id: 'open', icon: 'FolderOpen', label: 'فتح', hint: 'فتح مشروع سابق أو ملف صوتي.', key: 'Ctrl+O' },
+  { id: 'save', icon: 'Save', label: 'حفظ', hint: 'حفظ المشروع.', key: 'Ctrl+S' },
+  { id: 'saveAs', icon: 'SaveAll', label: 'حفظ باسم', hint: 'الاسم والصيغة: MP3، WAV، OGG، M4A، أو كل مسار منفصلًا، أو إلى «مشهد»، أو مشاركة.', key: 'Ctrl+Shift+S' },
+  { id: 'settings', icon: 'Settings', label: 'إعدادات', hint: 'الواجهة، والسمة، والإيماءات، والدليل.' },
+  { id: 'quit', icon: 'LogOut', label: 'إنهاء', hint: 'حفظ وإغلاق البرنامج.' },
+];
+
+/** الشريط العلوي (يمين الشاشة) */
+export const TOP_ITEMS = [
+  { id: 'selectTool', icon: 'SquareDashed', label: 'تحديد', hint: 'تحديد الكل، أو إلغاء التحديد.' },
+  { id: 'replay', icon: 'RotateCcw', label: 'إعادة', hint: 'إعادة تشغيل المحدد.', key: 'L' },
+  { id: 'zoom', icon: 'Search', label: 'عدسة', hint: 'تكبير، تصغير، ملاءمة.' },
+  { id: 'undo', icon: 'Undo2', label: 'تراجع', hint: 'تراجع خطوة (أو لمسة بإصبعين).', key: 'Ctrl+Z' },
+  { id: 'redo', icon: 'Redo2', label: 'تقدم', hint: 'تقدم خطوة (أو لمسة بثلاث أصابع).', key: 'Ctrl+Y' },
+  { id: 'play', icon: 'Play', label: 'تشغيل', hint: 'تشغيل وإيقاف (أو معاينة الأداة في صفحة العزل).', key: 'Space' },
+];
+
 export const TOOL_INDEX = new Map(TABS.flatMap((t) => t.tools.map((x) => [x.id, { ...x, tab: t.id }])));

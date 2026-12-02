@@ -14,8 +14,6 @@ import { encodeWAV } from '../export/wav.js';
 import { sendToInbox } from '../storage/db.js';
 import { bakeFade } from './phase3-level.js';
 import { livePreview } from '../ui/preview.js';
-import { presetRow } from '../ui/presets.js';
-import { listAssets, getAsset, isHidden } from '../storage/assets.js';
 
 export const COMP_PRESETS = { light: { label: 'خفيف', v: [-18, 2, 3] }, mid: { label: 'متوسط', v: [-24, 4, 6] }, strong: { label: 'قوي', v: [-32, 8, 10] } };
 export function normalizeGain(pcm, targetDb = -1) { const pk = peakOf(pcm); return pk > 0 ? Math.pow(10, targetDb / 20) / pk : 1; }
@@ -31,7 +29,6 @@ export function setup(app) {
       case 'autopan': return autoPan(pcm, spec);
       case 'denoise': { const ch = await runDSP('denoise', { channels: pcm.channels, sampleRate: pcm.sampleRate, strength: spec.strength }, { onProgress: onP }); return { sampleRate: pcm.sampleRate, channels: ch }; }
       case 'hum': { const ch = await runDSP('hum', { channels: pcm.channels, sampleRate: pcm.sampleRate, freq: spec.freq }); return { sampleRate: pcm.sampleRate, channels: ch }; }
-      case 'reverb': if (String(spec.preset).startsWith('u:')) { const a = getAsset(spec.preset.slice(2)); spec = a ? { ...spec, ir: a.pcm } : { ...spec, preset: 'hall' }; } // fallthrough
       default: return processWithChain(pcm, chainFor(spec), { tail: tail(spec) });
     }
   }
@@ -40,15 +37,15 @@ export function setup(app) {
   app.visibleBuiltins = (...a) => visible(...a);
   /** generic effect dialog with live preview of (up to) the first 10 s */
   /** built-in choices the user has not hidden (never empty) */
-  const visible = (fx, entries) => { const v = entries.filter(([k]) => !isHidden(fx + ':' + k)); return v.length ? v : entries.slice(0, 1); };
+  const visible = (fx, entries) => entries;
   async function effectDialog(title, note, controls, getSpec, label, { fx, setSpec } = {}) {
     const r = app.range(); if (!r) return toast('افتح ملفًا أولًا');
     const info = h('p', { class: 'note' }, `يُطبّق على ${r.kind === 'selection' ? 'الجزء المحدد' : r.kind === 'clip' ? 'المقطع المحدد' : 'المسار كاملًا'} (${(r.b - r.a).toFixed(1)} ث).`);
     const pv = livePreview(app, { range: r, process: (pcm) => runEffect(getSpec(), pcm) });
-    const pr = fx && setSpec ? presetRow(fx, getSpec, setSpec) : null;
+    const pr = null;
     const body = h('div', {}, note ? h('p', { class: 'note' }, note) : null, pr, ...controls, info, pv);
     const ok = await dialog({ title, body, onOpen: () => pv.attach(body), actions: [{ label: 'إلغاء', value: false }, { label: 'اعتماد', value: true, primary: true }] });
-    pv.stop(); pr?.dispose();
+    pv.stop();
     if (!ok) return;
     const spec = getSpec();
     await app.processRange(label || title, (pcm, onP) => runEffect(spec, pcm, onP), { range: r, progressTitle: title });
@@ -67,11 +64,10 @@ export function setup(app) {
   A.echo = () => { const t = slider({ label: 'زمن الصدى', min: 0.05, max: 1.5, step: 0.01, value: 0.35, fmt: (v) => v.toFixed(2) + ' ث' }), fb = slider({ label: 'التكرار', min: 0, max: 0.85, step: 0.01, value: 0.4, fmt: (v) => Math.round(v * 100) + '%' }), mx = slider({ label: 'قوة الصدى', min: 0, max: 1, step: 0.01, value: 0.4, fmt: (v) => Math.round(v * 100) + '%' }); return effectDialog('صدى (Echo)', 'تكرار الصوت بعد زمن محدد.', [t, fb, mx], () => ({ type: 'echo', time: t.get(), feedback: fb.get(), mix: mx.get() }), null, { fx: 'echo', setSpec: (p) => { t.set(p.time); fb.set(p.feedback); mx.set(p.mix); } }); };
   A.reverb = () => {
     let pre = 'hall'; const mx = slider({ label: 'قوة التردد', min: 0, max: 1, step: 0.01, value: 0.35, fmt: (v) => Math.round(v * 100) + '%' });
-    const mine = listAssets('ir').map((a) => ['u:' + a.id, { label: a.name }]);
-    const opts = [...(mine.length ? Object.entries(REVERBS).filter(([k]) => !isHidden('reverb:' + k)) : visible('reverb', Object.entries(REVERBS))), ...mine];
+    const opts = Object.entries(REVERBS);
     if (!opts.some(([k]) => k === pre)) pre = opts[0][0];
     const seg = segmented(opts.map(([k, v]) => ({ value: k, label: v.label })), pre, (v) => (pre = v));
-    return effectDialog('تردد (Reverb)', 'يُشعر بأن الصوت في مكان: غرفة، أو قاعة، أو مسجد، أو فضاء. ويمكنك إضافة غرفك الخاصة من «المكتبة».', [seg, mx], () => ({ type: 'reverb', preset: pre, mix: mx.get() }), null,
+    return effectDialog('تردد (Reverb)', 'يُشعر بأن الصوت في مكان: غرفة، أو قاعة، أو مسجد، أو فضاء.', [seg, mx], () => ({ type: 'reverb', preset: pre, mix: mx.get() }), null,
       { fx: 'reverb', setSpec: (p) => { if (opts.some(([k]) => k === p.preset)) { pre = p.preset; seg.set(pre); } mx.set(p.mix); } });
   };
   A.denoise = () => { const s = slider({ label: 'القوة', min: 0.2, max: 2, step: 0.1, value: 1, fmt: (v) => v.toFixed(1) }); return effectDialog('إزالة الضوضاء', 'يتعرف على الضوضاء الثابتة (مروحة، هسهسة) من أهدأ أجزاء الصوت ويخفضها. ارفع القوة بحذر حتى لا يصبح الصوت «معدنيًا».', [s], () => ({ type: 'denoise', strength: s.get() }), null, { fx: 'denoise', setSpec: (p) => s.set(p.strength) }); };
@@ -103,23 +99,24 @@ export function setup(app) {
       const out = { sampleRate: pcm.sampleRate, channels: pcm.channels.map((c) => c.slice(trim)) };
       const id = app.addSource(uid('src'), out, { name: 'تسجيل' }); const d = pcmDuration(out);
       app.commit('تسجيل', (p) => { const empty = p.tracks.length === 1 && !p.tracks[0].clips.length; const t = empty ? p.tracks[0] : newTrack(p.tracks.length, 'تسجيل ' + p.tracks.length); if (!empty) p.tracks.push(t); t.clips.push(newClip(id, d, withMusic ? from : (empty ? 0 : from))); p.activeTrackId = t.id; if (!p.sampleRate) p.sampleRate = ctx.sampleRate; });
-      if (app.project.tracks.length > 1) app.setView('multi');
+      if (app.project.tracks.length > 1) 
       toast(`سُجّل ${d.toFixed(1)} ث في مسار جديد`);
     } catch (e) { toast('تعذّر حفظ التسجيل: ' + e.message, 'error'); }
   };
 
   // ---------- song separation ----------
-  A.separate = async () => {
+  A.separate = async (opt = {}) => {
     const tr = app.track; const end = trackEnd(tr); if (!end) return toast('المسار فارغ');
     const mobile = document.documentElement.dataset.ui === 'mobile' || /Android|Mobi/i.test(navigator.userAgent);
     const r0 = app.range();
-    let parts = 2;
+    let parts = opt.parts || 2;
+    if (mobile && r0.b - r0.a > 90 && opt.parts && !(await confirmDlg('طويل', `${Math.round(r0.b - r0.a)} ث`, 'افصل'))) return;
     const body = h('div', {},
       segmented([{ value: 2, label: 'المغني + الموسيقى' }, { value: 4, label: 'المغني، الطبول، الباص، البقية' }], parts, (v) => (parts = v)),
       h('p', { class: 'note' }, 'يُكتم المسار الأصلي وتظهر المسارات المفصولة تحته. بعد الفصل استخدم «المغني والموسيقى» لضبط مستوى كل منهما.'),
       h('p', { class: 'note' }, '⚠️ فصل «تقريبي» بالمعالجة الكلاسيكية يعمل بلا إنترنت، وأقل نقاءً من الذكاء الاصطناعي. للفصل الاحترافي: Demucs على اللابتوب ثم «استيراد مفصولة».'),
       mobile && r0.b - r0.a > 90 ? h('p', { style: { color: 'var(--danger)' } }, `الجزء طويل على الجوال (${Math.round(r0.b - r0.a)} ث): حدّد جزءًا أقصر من دقيقة ونصف، أو افصل على اللابتوب، حتى لا يتوقف البرنامج.`) : null);
-    if (!(await dialog({ title: 'فصل الأغنية', body, actions: [{ label: 'إلغاء', value: false }, { label: 'افصل', value: true, primary: true }] }))) return;
+    if (!opt.parts && !(await dialog({ title: 'فصل الأغنية', body, actions: [{ label: 'إلغاء', value: false }, { label: 'افصل', value: true, primary: true }] }))) return;
     const r = app.range(); const pcm = app.renderRange(r.a, r.b);
     const pg = progressDlg('فصل الأغنية'); let stems;
     try { stems = await runDSP('hpss', { channels: pcm.channels, sampleRate: pcm.sampleRate }, { onProgress: (p) => pg.set(p, `جارٍ الفصل… ${Math.round(p * 100)}%`), transfer: pcm.channels.map((c) => c.buffer) }); } catch (e) { pg.close(); return toast('فشل الفصل: ' + e.message, 'error'); }
@@ -129,7 +126,7 @@ export function setup(app) {
     const ids = {}; for (const k of Object.keys(names)) ids[k] = app.addSource(uid('src'), { sampleRate: pcm.sampleRate, channels: stems[k] }, { name: names[k] });
     const d = r.b - r.a, tid = tr.id;
     app.commit('فصل الأغنية', (p) => { const o = getTrack(p, tid); o.mute = true; o.stem = 'original'; for (const k of Object.keys(names)) { const t = newTrack(p.tracks.length, names[k]); t.stem = k; t.clips.push(newClip(ids[k], d, r.a)); p.tracks.push(t); } });
-    app.setView('multi'); toast(`فُصلت الأغنية إلى ${parts} مسارات. اضبط مستوياتها من «المغني والموسيقى».`, 'info', 5000);
+    toast(`فُصلت الأغنية إلى ${parts} مسارات. اضبط مستوياتها من «المغني والموسيقى».`, 'info', 5000);
   };
   const stemTracks = () => app.project.tracks.filter((t) => t.stem && t.stem !== 'original');
   A.stemLevels = async () => {
@@ -149,7 +146,7 @@ export function setup(app) {
     const st = stemTracks();
     if (!st.length) { if (which === 'music') return A.karaoke(); return toast('افصل الأغنية أولًا من «فصل الأغنية»', 'info', 4000); }
     app.commit(which === 'music' ? 'الموسيقى فقط' : 'المغني فقط', (p) => { for (const t of p.tracks) { if (!t.stem) continue; if (t.stem === 'original') { t.mute = true; continue; } t.mute = which === 'music' ? t.stem === 'vocals' : t.stem !== 'vocals'; t.solo = false; } });
-    app.setView('multi'); toast(which === 'music' ? 'كُتم صوت المغني' : 'بقي صوت المغني وحده. يمكنك إضافة موسيقى أخرى في مسار جديد.', 'info', 4000);
+    toast(which === 'music' ? 'كُتم صوت المغني' : 'بقي صوت المغني وحده. يمكنك إضافة موسيقى أخرى في مسار جديد.', 'info', 4000);
   };
   A.keepMusic = () => keepOnly('music');
   A.keepVocals = () => keepOnly('vocals');
@@ -158,29 +155,13 @@ export function setup(app) {
     if (!(await confirmDlg('الموسيقى فقط (طريقة سريعة)', 'لم تُفصل الأغنية بعد، فستُستخدم الطريقة السريعة: يحذف ما في منتصف الاستريو (غالبًا صوت المغني) بطرح القناتين. سريع جدًا، لكنه يحذف الباص والطبول المركزية أيضًا ويجعل الصوت أحاديًا.', 'طبّق'))) return;
     await app.processRange('الموسيقى فقط (كاريوكي)', async (pcm) => { const [L, R] = pcm.channels; const s = new Float32Array(L.length); for (let i = 0; i < s.length; i++) s[i] = (L[i] - R[i]) * 0.7; return { sampleRate: pcm.sampleRate, channels: [s, s.slice()] }; }, { range: r });
   };
-  A.importStems = () => { app._importNewTrack = true; app.setView('multi'); toast('اختر ملفات المسارات المفصولة (يمكن اختيار عدة ملفات معًا)'); document.getElementById('fileInput').click(); };
+  A.importStems = () => { app._importNewTrack = true; toast('اختر ملفات المسارات المفصولة (يمكن اختيار عدة ملفات معًا)'); document.getElementById('fileInput').click(); };
 
   // ---------- more export formats, ringtone, send to video ----------
   (async () => {
     if (await codecSupported('mp4a.40.2', 48000)) { registerFormat({ value: 'm4a', label: 'M4A', mime: 'audio/mp4' }); registerEncoder('m4a', (pcm, q) => encodeM4A(pcm, (q.kbps || 192) * 1000)); }
     if (await codecSupported('opus', 48000)) { registerFormat({ value: 'ogg', label: 'OGG', mime: 'audio/ogg' }); registerEncoder('ogg', (pcm, q) => encodeOGG(pcm, Math.min(256, q.kbps || 160) * 1000)); }
   })();
-  A.ringtone = async () => {
-    const s = state.selection; const start = s && s[1] > s[0] ? s[0] : state.cursor;
-    const len = slider({ label: 'الطول', min: 5, max: 40, step: 1, value: 30, fmt: (v) => v + ' ث' });
-    let fmt = FORMATS.find((f) => f.value === 'm4a') ? 'm4a' : 'mp3';
-    const ok = await dialog({ title: 'نغمة رنين', body: h('div', {}, h('p', {}, `تبدأ من ${fmtTime(start)} (ضع المؤشر عند المذهب مثلًا).`), len, h('p', {}, 'الصيغة'), segmented(FORMATS.map((f) => ({ value: f.value, label: f.label })), fmt, (v) => (fmt = v)), h('p', { class: 'note' }, 'يُضاف تلاشٍ ناعم في البداية والنهاية. أندرويد يقبل MP3 وM4A وOGG كنغمات.')), actions: [{ label: 'إلغاء', value: false }, { label: 'صدّر النغمة', value: true, primary: true }] });
-    if (!ok) return;
-    const end = Math.min(projectDuration(app.project), start + len.get()); if (end - start < 1) return toast('لا يوجد صوت كافٍ بعد المؤشر');
-    const pg = progressDlg('نغمة رنين');
-    try {
-      const pcm = await app.renderMixdown({ t0: start, t1: end }); const sr = pcm.sampleRate;
-      const fi = Math.round(0.4 * sr), fo = Math.round(2 * sr), n = pcm.channels[0].length;
-      for (const ch of pcm.channels) { for (let i = 0; i < Math.min(fi, n); i++) ch[i] *= i / fi; for (let i = 0; i < Math.min(fo, n); i++) ch[n - 1 - i] *= i / fo; }
-      const bytes = await encode(fmt, pcm, { kbps: 192 }); const f = FORMATS.find((x) => x.value === fmt);
-      download(bytes, `نغمة - ${safeName(app.project.name)}.${fmt}`, f.mime); toast('صُدّرت النغمة');
-    } catch (e) { toast('فشل: ' + e.message, 'error'); } finally { pg.close(); }
-  };
   A.sendVideo = async () => {
     if (!projectDuration(app.project)) return toast('لا يوجد صوت');
     const pg = progressDlg('إرسال إلى برنامج الفيديو');
@@ -196,23 +177,4 @@ export function setup(app) {
     if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: app.project.name }); } catch {} } else { download(out.bytes, out.file, out.mime); toast('المشاركة غير مدعومة هنا، فنُزّل الملف بدلًا منها'); }
   };
 
-  app.tab('fx', 'المؤثرات', () => [
-    { icon: 'Volume2', label: 'تضخيم', id: 'amplify' },
-    { icon: 'BarChart3', label: 'تطبيع', id: 'normalize' },
-    { icon: 'Shrink', label: 'ضاغط', id: 'compressor' },
-    { icon: 'SlidersHorizontal', label: 'معادل الصوت', id: 'eq' },
-    { icon: 'Repeat', label: 'صدى', id: 'echo' },
-    { icon: 'Church', label: 'تردد', id: 'reverb' },
-    { icon: 'Wind', label: 'إزالة الضوضاء', id: 'denoise' },
-    { icon: 'Zap', label: 'إزالة الطنين', id: 'hum' },
-    { icon: 'FlipHorizontal2', label: 'عكس', id: 'reverse' },
-  ], 60);
-  app.tab('rec', 'تسجيل وفصل', () => [
-    { icon: 'Mic', label: 'تسجيل', id: 'record' },
-    { icon: 'Combine', label: 'فصل الأغنية', id: 'separate' },
-    { icon: 'Ear', label: 'إزالة صوت المغني', id: 'karaoke' },
-    { icon: 'FilePlus', label: 'استيراد مسارات مفصولة', id: 'importStems' },
-  ], 70);
-  const prevExport = app.tabTools.get('export');
-  app.tabTools.set('export', () => [...prevExport(), { icon: 'Bell', label: 'نغمة رنين', id: 'ringtone' }, { icon: 'Send', label: 'إلى برنامج الفيديو', id: 'sendVideo' }, { icon: 'Share2', label: 'مشاركة', id: 'share' }]);
 }

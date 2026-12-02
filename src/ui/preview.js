@@ -10,7 +10,7 @@ function peaks(pcm, W) {
   return out;
 }
 /** isolation-page hero: the whole track faded with the range highlighted, and the part alone as a big waveform */
-function makeHero(app, range) {
+export function makeHero(app, range) {
   const ctxCv = h('canvas', { class: 'iso-ctx', 'aria-hidden': 'true' }), big = h('canvas', { class: 'iso-wave', 'data-testid': 'iso-wave' });
   const wrap = h('div', { class: 'iso-hero-in' }, ctxCv, big);
   let pcm = null, raf = 0;
@@ -43,7 +43,7 @@ export function livePreview(app, { range, process, maxSec = 15, autoStart = true
   let on = false, base = null, timer = null, gen = 0;
   const label = h('span', {}, 'معاينة');
   const btn = h('button', { type: 'button', class: 'btn preview-btn', 'data-testid': 'preview' }, icon('Play', 18), label);
-  const status = h('span', { class: 'note' }, 'استمع للنتيجة قبل الاعتماد؛ تتحدث تلقائيًا مع كل تغيير.');
+  const status = h('span', { class: 'note' });
   const ui = () => { btn.replaceChildren(icon(on ? 'Pause' : 'Play', 18), h('span', {}, on ? 'إيقاف المعاينة' : 'معاينة')); btn.classList.toggle('on', on); };
   async function run() {
     if (!on) return; const my = ++gen;

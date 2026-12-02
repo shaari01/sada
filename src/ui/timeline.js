@@ -49,7 +49,7 @@ export class Timeline {
     const w = this.wrap.clientWidth || 300;
     let hgt;
     if (this.mode === 'single') { hgt = Math.max(160, this.body.clientHeight - 2); this.laneH = hgt; }
-    else { this.laneH = window.innerWidth < 600 ? 104 : 128; hgt = Math.max(this.laneH, tracks.length * this.laneH); }
+    else { const avail = Math.max(0, this.body.clientHeight - 2); this.laneH = Math.floor(Math.max(window.innerWidth < 600 ? 72 : 96, Math.min(260, avail / Math.max(1, tracks.length)))); hgt = Math.max(this.laneH, tracks.length * this.laneH); }
     for (const c of [this.base, this.over]) { c.width = w * dpr; c.height = hgt * dpr; c.style.width = w + 'px'; c.style.height = hgt + 'px'; }
     this.wrap.style.height = hgt + 'px';
     for (const [c, ch] of [[this.ruler, 30], [this.overview, 26]]) { const cw = c.clientWidth || w; c.width = cw * dpr; c.height = ch * dpr; }

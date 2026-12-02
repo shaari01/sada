@@ -18,11 +18,12 @@ export async function importFiles(app, files, { newTrack: forceNew = false, at =
       ids.push(id);
       app.commit(`فتح ${name}`, (p) => {
         if (!p.sampleRate || p.tracks.every((t) => !t.clips.length)) p.sampleRate = audioCtx().sampleRate;
+        // مساران دائمًا: يُملأ أول مسار فارغ (النشط أولًا)، ولا يُضاف مسار جديد إلا إذا امتلأ الاثنان
         let tr = getTrack(p, p.activeTrackId);
-        const empty = p.tracks.length === 1 && !tr.clips.length;
-        if (empty && (p.name === 'مشروع جديد' || !p.name)) p.name = name;
-        if (!empty && (forceNew || i > 0 || tr.clips.length)) { tr = newTrack(p.tracks.length, name); p.tracks.push(tr); }
-        else if (empty) tr.name = name;
+        const allEmpty = p.tracks.every((t) => !t.clips.length);
+        if (allEmpty && (p.name === 'مشروع جديد' || !p.name)) p.name = name;
+        if (tr.clips.length && (forceNew || i > 0 || at == null)) { tr = p.tracks.find((t) => !t.clips.length) || (p.tracks.push(newTrack(p.tracks.length, name)), p.tracks[p.tracks.length - 1]); tr.name = name; }
+        else if (!tr.clips.length) tr.name = name;
         const start = at ?? (tr.clips.length ? trackEnd(tr) : 0);
         tr.clips.push(newClip(id, dur, start, 0));
         p.activeTrackId = tr.id;

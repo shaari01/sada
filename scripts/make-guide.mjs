@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { icons } from 'lucide';
 import { chromium } from 'playwright';
-import { TABS } from '../src/ui/toolmap.js';
+import { TABS, HOME_ITEMS, TOP_ITEMS } from '../src/ui/toolmap.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'public', 'docs');
@@ -22,7 +22,27 @@ const svg = (name, size = 22, color = ACCENT) => {
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 // tools that exist only as menu entries without a working action are left out (same rule as the app)
 const HIDDEN = new Set(['importPrograms']);
-const tabs = TABS.map((t) => ({ ...t, tools: t.tools.filter((x) => !HIDDEN.has(x.id)) }));
+// كل أداة وتحتها أوامرها (صف صفحة العزل والقائمة السياقية)، ثم البيت والشريط العلوي والإيماءات
+const expand = (tools) => tools.flatMap((x) => [x, ...(x.cmds || []).map(([id, ic, label, hint]) => ({ id: x.id + '.' + id, icon: ic || 'Circle', label: '· ' + label, hint: hint || '', sub: true }))]);
+const GESTURES = [
+  { icon: 'Undo2', label: 'لمسة بإصبعين', hint: 'تراجع (يظهر ↶ صغير).' },
+  { icon: 'Redo2', label: 'لمسة بثلاث أصابع', hint: 'تقدم (يظهر ↷ صغير).' },
+  { icon: 'Maximize2', label: 'قرص سريع', hint: 'ملاءمة الموجة للشاشة.' },
+  { icon: 'ZoomIn', label: 'قرص بطيء', hint: 'تكبير وتصغير.' },
+  { icon: 'MoveHorizontal', label: 'سحب بإصبعين', hint: 'تحريك العرض.' },
+  { icon: 'Menu', label: 'ضغط مطوّل', hint: 'القائمة السياقية للأداة الحالية (أو الزر الأيمن في اللابتوب). وعلى زر أداة: أوامرها بالكلمات. وعلى مصغّرة جزء أو رقم مسار: تحديد متعدد.' },
+  { icon: 'Settings', label: 'تعطيلها', hint: 'من البيت ← إعدادات ← الإيماءات.' },
+];
+const tabs = [
+  { id: 'home', label: 'البيت (🏠 أعلى اليسار)', icon: 'House', tools: HOME_ITEMS },
+  { id: 'top', label: 'الشريط العلوي (يمين)', icon: 'PanelTop', tools: [...TOP_ITEMS, { id: 'iso', icon: 'Check', label: '✓ و✕', hint: 'في صفحة العزل: ✓ اعتماد، و✕ تجاهل (مع تأكيد).' }] },
+  ...TABS.map((t) => ({ ...t, tools: expand(t.tools.filter((x) => !HIDDEN.has(x.id))) })),
+  { id: 'layers', label: 'صف الطبقات', icon: 'Layers', tools: [
+    { icon: 'Rows2', label: '1 — 2 — الكل', hint: 'اختيار مسار العمل، أو «الكل» ليعمل الأمر على المسارين معًا.' },
+    { icon: 'AudioWaveform', label: 'مصغّرات الأجزاء', hint: 'لمسة تحدد الجزء، وضغط مطوّل يبدأ التحديد المتعدد.' },
+    { icon: 'Palette', label: 'اللون', hint: 'مسار ← مستوى ← لون: ثلاثة منزلقات (اللون، الإشباع، الدرجة)، ومربع اللون يفتح HEX في اللابتوب.' }] },
+  { id: 'gestures', label: 'الإيماءات', icon: 'Hand', tools: GESTURES },
+];
 const date = new Date().toISOString().slice(0, 10);
 
 const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>دليل نغمة</title><style>
@@ -40,7 +60,7 @@ tr { break-inside: avoid; } tr:nth-child(odd) td { background: #f4f8fb; }
 td.ic { width: 26px; } td.nm { width: 30%; font-weight: 700; } td.k { width: 70px; text-align: left; direction: ltr; font-family: 'DejaVu Sans Mono', monospace; font-size: 9pt; color: #5f6b76; }
 </style></head><body>
 <header><div class="logo">ن</div><div><h1>دليل أدوات «نغمة»</h1><p>الصوت والموسيقى · ${date}</p></div></header>
-<p class="intro">كل تبويب وتحته أدواته: صورة الأيقونة، ووظيفة الأداة في سطر واحد، واختصارها على اللابتوب (يمكن تغيير الاختصارات من «مساعدة ← اختصارات لوحة المفاتيح»). في البرنامج، اضغط مطولًا على أي أداة ليظهر سطر شرحها.</p>
+<p class="intro">البرنامج أيقونات فقط: الاسم يظهر بكلمة واحدة عند الضغط المطوّل (أو مرور الفأرة)، وكل الشرح هنا. اختيار أداة يفتح «صفحة العزل»: تختفي التبويبات والطبقات، ويبقى صف أوامر الأداة تحت شاشة العمل مع منزلق رفيع عند الحاجة، و✓ و✕ في الأعلى. الأوامر المسبوقة بنقطة (·) هي أوامر الأداة نفسها. الاختصارات تتغير من البيت ← إعدادات ← الاختصارات.</p>
 ${tabs.map((t) => `<section><h2>${svg(t.icon, 22)} تبويب ${esc(t.label)}</h2><table>${t.tools.map((x) => `<tr><td class="ic">${svg(x.icon, 18)}</td><td class="nm">${esc(x.label)}</td><td>${esc(x.hint || '')}</td><td class="k">${esc(x.key || '')}</td></tr>`).join('')}</table></section>`).join('')}
 </body></html>`;
 writeFileSync(join(tmp, 'guide.html'), html);
@@ -51,7 +71,7 @@ await page.goto('file://' + join(tmp, 'guide.html'));
 await page.evaluate(() => document.fonts.ready);
 await page.pdf({ path: join(out, 'دليل-نغمة.pdf'), format: 'A4', printBackground: true, margin: { top: '16mm', bottom: '16mm', left: '14mm', right: '14mm' } });
 // icon images for the DOCX
-const names = [...new Set(tabs.flatMap((t) => [t.icon, ...t.tools.map((x) => x.icon)]))];
+const names = [...new Set(tabs.flatMap((t) => [t.icon, ...t.tools.map((x) => x.icon)]))].filter(Boolean);
 for (const n of names) {
   await page.setContent(`<body style="margin:0;background:transparent">${svg(n, 96)}</body>`);
   await page.locator('svg').screenshot({ path: join(tmp, n + '.png'), omitBackground: true });

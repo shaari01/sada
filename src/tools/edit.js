@@ -8,14 +8,16 @@ export const MARKER_PRESETS = ['بداية المقطع', 'المذهب', 'ال�
 
 export function setupEdit(app) {
   const { state } = app;
-  const op = (label, fn) => { const tid = state.project.activeTrackId; return app.commit(label, (p) => fn(p, getTrack(p, tid))); };
+  // «الكل»: الأمر على كل المسارات معًا، وإلا على المسار النشط وحده
+  const op = (label, fn) => { const tid = state.project.activeTrackId; return app.commit(label, (p) => { for (const t of app.allTracks ? p.tracks : [getTrack(p, tid)]) fn(p, t); }); };
+  const copySel = (s) => (app.allTracks ? { all: state.project.tracks.map((t) => copyRange(t, s[0], s[1])), duration: s[1] - s[0] } : copyRange(app.track, s[0], s[1]));
   const needSel = () => { const s = state.selection; if (!s || s[1] - s[0] < 0.005) { toast('حدّد جزءًا من الموجة أولًا بالسحب عليه'); return null; } return s; };
   const single = (p) => p.tracks.length === 1;
 
   const A = app.actions = app.actions || {};
   A.open = () => document.getElementById('fileInput').click();
-  A.copy = () => { const s = needSel(); if (!s) return; state.clipboard = copyRange(app.track, s[0], s[1]); toast('نُسخ الجزء المحدد'); };
-  A.cut = () => { const s = needSel(); if (!s) return; state.clipboard = copyRange(app.track, s[0], s[1]); op('قص', (p, t) => { deleteRange(t, s[0], s[1], { crossfade: 0.01 }); if (single(p)) shiftMarkers(p, s[1], -(s[1] - s[0]), s[0], s[1]); }); state.selection = null; state.cursor = s[0]; app.emit('selection'); };
+  A.copy = () => { const s = needSel(); if (!s) return; state.clipboard = copySel(s); toast('⧉', 'info', 700); };
+  A.cut = () => { const s = needSel(); if (!s) return; state.clipboard = copySel(s); op('قص', (p, t) => { deleteRange(t, s[0], s[1], { crossfade: 0.01 }); if (single(p)) shiftMarkers(p, s[1], -(s[1] - s[0]), s[0], s[1]); }); state.selection = null; state.cursor = s[0]; app.emit('selection'); };
   A.del = () => { const s = needSel(); if (!s) return; op('حذف', (p, t) => { deleteRange(t, s[0], s[1], { crossfade: 0.01 }); if (single(p)) shiftMarkers(p, s[1], -(s[1] - s[0]), s[0], s[1]); }); state.selection = null; state.cursor = s[0]; app.emit('selection'); };
   A.shorten = async () => {
     const s = needSel(); if (!s) return;
@@ -33,7 +35,12 @@ export function setupEdit(app) {
   A.paste = () => {
     const cb = state.clipboard; if (!cb) { toast('لا يوجد شيء منسوخ بعد'); return; }
     const s = state.selection; const at = s && s[1] > s[0] ? s[0] : state.cursor;
-    op('لصق', (p, t) => { if (s && s[1] > s[0]) deleteRange(t, s[0], s[1]); insertAt(t, at, cb); if (single(p)) shiftMarkers(p, at, cb.duration - (s && s[1] > s[0] ? s[1] - s[0] : 0)); });
+    const tid = state.project.activeTrackId;
+    app.commit('لصق', (p) => {
+      const pairs = cb.all ? p.tracks.map((t, i) => [t, cb.all[i]]).filter((x) => x[1]) : [[getTrack(p, tid), cb]];
+      for (const [t, c] of pairs) { if (s && s[1] > s[0]) deleteRange(t, s[0], s[1]); insertAt(t, at, c); }
+      if (single(p)) shiftMarkers(p, at, cb.duration - (s && s[1] > s[0] ? s[1] - s[0] : 0));
+    });
     state.selection = [at, at + cb.duration]; app.emit('selection');
   };
   A.trim = () => { const s = needSel(); if (!s) return; op('إبقاء المحدد فقط', (p, t) => { const e = trackEnd(t); if (e > s[1]) deleteRange(t, s[1], e); deleteRange(t, 0, s[0]); if (single(p)) { p.markers = p.markers.filter((m) => m.t >= s[0] && m.t <= s[1]).map((m) => ({ ...m, t: m.t - s[0] })); } }); state.selection = [0, s[1] - s[0]]; state.cursor = 0; app.emit('selection'); };
@@ -46,7 +53,7 @@ export function setupEdit(app) {
   A.split = () => {
     const s = state.selection; const pts = s && s[1] > s[0] ? [s[0], s[1]] : [state.cursor];
     op('تقسيم', (p, t) => { for (const x of pts) splitAt(t, x); });
-    toast('قُسّم المقطع: يمكنك الآن ترتيب البطاقات بالسحب');
+    
   };
   A.marker = async () => {
     const name = await promptDlg('علامة جديدة عند ' + state.cursor.toFixed(2) + ' ث', MARKER_PRESETS[Math.min(state.project.markers.length, MARKER_PRESETS.length - 1)], MARKER_PRESETS);
@@ -60,20 +67,7 @@ export function setupEdit(app) {
     else if (r === 'ren') { const n = await promptDlg('اسم العلامة', m.name, MARKER_PRESETS); if (n) app.commit('تسمية علامة', (p) => { const x = p.markers.find((y) => y.id === m.id); if (x) x.name = n; }); }
     else if (r === 'del') app.commit('حذف علامة', (p) => { p.markers = p.markers.filter((y) => y.id !== m.id); });
   };
-  A.selectAll = () => { const e = trackEnd(app.track); if (e > 0) { state.selection = [0, e]; app.emit('selection'); } };
+  A.selectAll = () => { const e = app.allTracks ? projectDuration(state.project) : trackEnd(app.track); if (e > 0) { state.selection = [0, e]; app.emit('selection'); } };
   A.clearTrack = async () => { if (await confirmDlg('مسح المسار', 'هل تريد حذف كل الصوت في هذا المسار؟ (يمكنك التراجع)')) op('مسح المسار', (p, t) => { t.clips = []; t.envelope = []; }); };
 
-  app.tab('edit', 'تحرير', () => [
-    { icon: 'FolderOpen', label: 'فتح ملف', id: 'open' },
-    { icon: 'Scissors', label: 'قص', id: 'cut' },
-    { icon: 'Copy', label: 'نسخ', id: 'copy' },
-    { icon: 'ClipboardPaste', label: 'لصق', id: 'paste' },
-    { icon: 'Trash2', label: 'حذف', id: 'del' },
-    { icon: 'Shrink', label: 'تقصير بتلاشٍ', id: 'shorten' },
-    { icon: 'Crop', label: 'إبقاء المحدد', id: 'trim' },
-    { icon: 'Split', label: 'تقسيم', id: 'split' },
-    { icon: 'Minus', label: 'إدراج صمت', id: 'silence' },
-    { icon: 'Flag', label: 'علامة', id: 'marker' },
-    { icon: 'ChevronsLeftRight', label: 'تحديد الكل', id: 'selectAll' },
-  ], 10);
 }

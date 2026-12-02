@@ -6,16 +6,15 @@ import { TABS } from './toolmap.js';
 import { keyMap } from './desktop.js';
 
 export function guideSections(actions, km = keyMap()) {
-  return TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon, tools: t.tools.filter((x) => !actions || actions[x.id]).map((x) => ({ ...x, key: km[x.id] || '' })) }));
+  return TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon, tools: t.tools.flatMap((x) => [{ ...x, key: km[x.id] || '' }, ...(x.cmds || []).map(([id, ic, label, hint]) => ({ id: x.id + '.' + id, icon: ic || 'Circle', label: '· ' + label, hint: hint || '', key: '' }))]) }));
 }
 
 export function setupGuide(app) {
   const A = app.actions;
   A.guide = async () => {
     const base = import.meta.env?.BASE_URL || './';
-    const secs = guideSections(A);
+    const secs = guideSections();
     const body = h('div', { class: 'guide' },
-      h('p', { class: 'note' }, 'كل تبويب وأدواته. على اللابتوب تظهر اختصارات لوحة المفاتيح، ويمكن تغييرها من «مساعدة ← اختصارات لوحة المفاتيح». اضغط مطولًا على أي أداة في البرنامج ليظهر سطر شرحها.'),
       h('div', { class: 'guide-dl' },
         h('a', { class: 'chip', href: base + 'docs/دليل-نغمة.pdf', download: 'دليل-نغمة.pdf' }, icon('Download', 14), ' PDF'),
         h('a', { class: 'chip', href: base + 'docs/دليل-نغمة.docx', download: 'دليل-نغمة.docx' }, icon('Download', 14), ' DOCX')),
