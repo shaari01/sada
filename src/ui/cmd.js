@@ -178,7 +178,13 @@ export function openIso(tool) {
   el.hidden = false;
   if (tool.preview) {
     cur.range = tool.range ? tool.range() : app.range();
-    if (cur.range) { cur.hero = host.hero(cur.range); $('#isoHero').replaceChildren(cur.hero); $('#isoHero').hidden = false; cur.hero.start(); }
+    // مساحة العمل ثابتة: تبقى الموجة كاملة بمساريها وأجزائها، ويُحدَّد «من – إلى» بمقبضين (لا عدادات)
+    if (cur.range && tool.preview === 'fx' && !tool.range) {
+      cur.editRange = true;
+      state.selection = [cur.range.a, cur.range.b]; state.selectedClipId = null;
+      cur.bar = rangeBar(app, () => cur?.range, (a, b, done) => setIsoRange(a, b, done));
+      el.prepend(cur.bar); emit('selection');
+    }
   }
   renderCmds();
   const first = cur.cmds.findIndex((c) => c.slider || c.color || c.el);
@@ -251,7 +257,7 @@ async function render() {
     const pos = app.player.playing && app.player.preview ? app.player.position() : 0;
     const dur = out.channels[0].length / out.sampleRate;
     app.player.playPCM(out, null, { loop: true, offset: dur > 0 ? pos % dur : 0 });
-    c.hero?.setPCM(out);
+    if (app.timeline) app.timeline.previewSpan = [r.a, b];
   } catch (e) { console.error(e); }
 }
 export function togglePreview() {
@@ -264,11 +270,10 @@ export const previewOn = () => !!cur?.playing;
 
 export function closeIso() {
   if (!cur) return; const c = cur; cur = null;
-  clearTimeout(c.timer); c.gen++; c.hero?.stop?.();
+  clearTimeout(c.timer); c.gen++; if (host.app.timeline) host.app.timeline.previewSpan = null;
   if (c.tool.preview) host.app.player.stop();
   c.tool.onClose?.();
   c.el.hidden = true; c.el.replaceChildren();
-  const hero = $('#isoHero'); if (hero) { hero.hidden = true; hero.replaceChildren(); }
   document.body.classList.remove('iso-page');
   document.dispatchEvent(new CustomEvent('iso', { detail: null }));
   host.onChange?.(); emit('selection');
@@ -289,4 +294,75 @@ export async function cancelIso() {
   while (state.undo.length > c.mark) undo();
   state.redo = c.redo0; emit('project');
   return true;
+}
+
+// ———— «من – إلى» بالسحب ————
+/** يغيّر نطاق الأداة المفتوحة (من مقبضي شريط النطاق أو من مقبضي التحديد على الموجة) */
+export function setIsoRange(a, b, done = true) {
+  if (!cur?.editRange) return;
+  const app = host.app; const D = app.projectDuration() || 0;
+  a = Math.max(0, Math.min(a, D)); b = Math.max(a + 0.05, Math.min(b, D));
+  state.selection = [a, b]; app.timeline?.redrawOverlay(); cur.bar?.paint();
+  if (!done) return;
+  if (cur.range && Math.abs(cur.range.a - a) < 1e-4 && Math.abs(cur.range.b - b) < 1e-4) return;
+  cur.range = { a, b, kind: 'selection' }; cur.base = null; cur.others = null; kick(0);
+}
+/** يُستدعى عند تغيّر التحديد على الموجة أثناء فتح الأداة */
+export function isoSelChanged() {
+  if (!cur?.editRange) return;
+  const s = state.selection;
+  if (!s || s[1] - s[0] < 0.05) { state.selection = [cur.range.a, cur.range.b]; host.app.timeline?.redrawOverlay(); cur.bar?.paint(); return; }
+  setIsoRange(s[0], s[1], true);
+}
+const cssv = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+/** شريط النطاق: المشروع كاملًا بمساريه وأجزائه، والنطاق كتلة ملونة بمقبضين يُسحبان (والكتلة كلها تُسحب) */
+export function rangeBar(app, getR, onSet) {
+  const cv = h('canvas', { class: 'rbar-cv', 'data-testid': 'rangebar' });
+  const bub = h('span', { class: 'rbar-bub', hidden: true });
+  const wrap = h('div', { class: 'rbar', dir: 'ltr' }, cv, bub);
+  const D = () => Math.max(0.1, app.projectDuration() || 0.1);
+  const H = 4; // هامش جانبي حتى يظهر المقبض عند الطرفين
+  const xOf = (t, W) => H + (t / D()) * (W - 2 * H);
+  const tOf = (x, W) => ((x - H) / (W - 2 * H)) * D();
+  let live = null;
+  wrap.paint = () => {
+    const dpr = devicePixelRatio || 1, r = cv.getBoundingClientRect(); if (r.width < 2) return;
+    cv.width = r.width * dpr; cv.height = r.height * dpr;
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const W = r.width, Hh = r.height; g.clearRect(0, 0, W, Hh);
+    g.fillStyle = cssv('--panel2'); g.fillRect(H, 4, W - 2 * H, Hh - 8);
+    const tracks = app.project.tracks; const lh = (Hh - 12) / Math.max(1, tracks.length);
+    tracks.forEach((t, i) => { g.fillStyle = t.color; g.globalAlpha = t.mute ? 0.25 : 0.6; for (const c of t.clips) g.fillRect(xOf(c.start, W), 6 + i * lh, Math.max(1, (c.duration / D()) * (W - 2 * H)), lh - 2); });
+    g.globalAlpha = 1;
+    const R = live || getR(); if (!R) return;
+    const x0 = xOf(R.a, W), x1 = xOf(R.b, W);
+    g.fillStyle = '#0009'; g.fillRect(H, 4, x0 - H, Hh - 8); g.fillRect(x1, 4, W - H - x1, Hh - 8);
+    g.strokeStyle = cssv('--accent'); g.lineWidth = 2; g.strokeRect(x0, 3, x1 - x0, Hh - 6);
+    for (const x of [x0, x1]) { g.fillStyle = cssv('--accent'); g.fillRect(x - 5, 1, 10, Hh - 2); g.fillStyle = '#062330'; g.fillRect(x - 1, Hh / 2 - 6, 2, 12); }
+  };
+  let drag = null;
+  cv.style.touchAction = 'none';
+  cv.addEventListener('pointerdown', (e) => {
+    const R = getR(); if (!R) return; e.preventDefault(); e.stopPropagation(); cv.setPointerCapture(e.pointerId);
+    const W = cv.getBoundingClientRect().width, x = e.clientX - cv.getBoundingClientRect().left;
+    const x0 = xOf(R.a, W), x1 = xOf(R.b, W);
+    const which = Math.abs(x - x0) < 22 && Math.abs(x - x0) <= Math.abs(x - x1) ? 'a' : Math.abs(x - x1) < 22 ? 'b' : x > x0 && x < x1 ? 'move' : (x < x0 ? 'a' : 'b');
+    drag = { which, x, a: R.a, b: R.b, W };
+    move(e);
+  });
+  const move = (e) => {
+    if (!drag) return;
+    const x = e.clientX - cv.getBoundingClientRect().left, t = Math.max(0, Math.min(D(), tOf(x, drag.W)));
+    let { a, b } = drag;
+    if (drag.which === 'a') a = Math.min(t, b - 0.05); else if (drag.which === 'b') b = Math.max(t, a + 0.05);
+    else { const d = ((x - drag.x) / (drag.W - 2 * H)) * D(); const len = b - a; a = Math.max(0, Math.min(D() - len, drag.a + d)); b = a + len; }
+    live = { a, b }; onSet(a, b, false);
+    bub.hidden = false; bub.textContent = (b - a).toFixed(1) + ' ث'; bub.style.left = Math.max(0, Math.min(drag.W - 50, (xOf(a, drag.W) + xOf(b, drag.W)) / 2 - 25)) + 'px';
+  };
+  cv.addEventListener('pointermove', move);
+  const up = () => { if (!drag) return; drag = null; bub.hidden = true; const L = live; live = null; if (L) onSet(L.a, L.b, true); wrap.paint(); };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  new ResizeObserver(() => wrap.paint()).observe(cv);
+  requestAnimationFrame(() => wrap.paint());
+  return wrap;
 }

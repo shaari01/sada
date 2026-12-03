@@ -220,3 +220,38 @@ test('فصل: «2» يضيف مسارَي المغني والموسيقى، ثم
   await page.locator('[data-action="merge"]').click();
   await page.waitForFunction((k) => window.sada.project.tracks.length === k + 1, n, { timeout: 30000 });
 });
+
+test.describe('مساحة عمل ثابتة و«من – إلى» بالسحب', () => {
+  test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
+  test('الموجة لا يتغير حجمها عند فتح الأداة، وتبقى كل المسارات ظاهرة', async ({ page }) => {
+    await start(page);
+    const h0 = await page.evaluate(() => document.getElementById('main').getBoundingClientRect().height);
+    await page.locator('#tabs [data-tab="fx"]').click(); await page.locator('[data-action="echo"]').click();
+    await expect(page.getByTestId('rangebar')).toBeVisible();
+    const h1 = await page.evaluate(() => document.getElementById('main').getBoundingClientRect().height);
+    expect(Math.abs(h1 - h0)).toBeLessThan(1);
+    await expect(page.locator('[data-track="' + (await page.evaluate(() => window.sada.project.tracks[1].id)) + '"]')).toBeVisible();
+  });
+  test('سحب مقبضي شريط النطاق يحدد «من – إلى»، و✓ تطبق على النطاق وحده', async ({ page }) => {
+    await start(page, 6);
+    await page.locator('#tabs [data-tab="fx"]').click(); await page.locator('[data-action="speed"]').click();
+    const b = await page.getByTestId('rangebar').boundingBox();
+    const xAt = (t) => b.x + 4 + (t / 6) * (b.width - 8);
+    await page.mouse.move(xAt(0), b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(xAt(2), b.y + b.height / 2, { steps: 5 }); await page.mouse.up();
+    await page.mouse.move(xAt(6), b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(xAt(4), b.y + b.height / 2, { steps: 5 }); await page.mouse.up();
+    const s = await page.evaluate(() => window.sada.state.selection);
+    expect(s[0]).toBeGreaterThan(1.7); expect(s[0]).toBeLessThan(2.3); expect(s[1]).toBeGreaterThan(3.7); expect(s[1]).toBeLessThan(4.3);
+    await page.getByTestId('cmd-p20').click(); await page.getByTestId('iso-ok').click();
+    await page.waitForFunction(() => Math.abs(window.sada.projectDuration() - (6 - (2 - 2 / 1.2))) < 0.2, null, { timeout: 30000 });
+  });
+  test('سحب مقبض التحديد على الموجة نفسها يغيّر نطاق الأداة', async ({ page }) => {
+    await start(page, 6);
+    await page.locator('#tabs [data-tab="fx"]').click(); await page.locator('[data-action="level"]').click();
+    await page.evaluate(() => { window.sada.state.selection = [1, 3]; window.sada.timeline.onSelect([1, 3], false); });
+    const bar = await page.getByTestId('rangebar').boundingBox();
+    expect(await page.evaluate(() => window.sada.state.selection)).toEqual([1, 3]);
+    await page.getByTestId('iso-ok').click();
+    await page.waitForFunction(() => window.sada.state.undo.length > 1);
+    expect(bar.height).toBeGreaterThan(20);
+  });
+});

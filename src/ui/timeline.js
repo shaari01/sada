@@ -134,6 +134,7 @@ export class Timeline {
     const cx = this.xAt(this.state.cursor); c.fillStyle = css('--cursor'); c.fillRect(cx - 1, 0, 2, H);
     const pos = this.player.position();
     if (pos != null && !this.player.preview) { const px = this.xAt(pos); c.fillStyle = css('--playhead'); c.fillRect(px - 1.5, 0, 3, H); }
+    else if (pos != null && this.previewSpan && this.player.previewDur) { const [a, b] = this.previewSpan; const px = this.xAt(a + (pos / this.player.previewDur) * (b - a)); c.fillStyle = css('--playhead'); c.fillRect(px - 1.5, 0, 3, H); }
   }
   drawRuler() {
     const c = this.ruler.getContext('2d'), dpr = this.dpr, W = this.ruler.width / dpr, H = this.ruler.height / dpr; const p = this.project; if (!p) return;

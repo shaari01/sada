@@ -19,8 +19,7 @@ import { onUIChange, uiMode } from './ui/layout.js';
 import { setupHome } from './ui/home.js';
 import { setupDesktop, keyMap, comboOf } from './ui/desktop.js';
 import { setupGuide } from './ui/guide.js';
-import { ibtn, withName, showTip, ctxMenu, closeCtx, ctxOpen, flash, setIsoHost, isoOpen, isoTool, isoCmds, pickCmd, okIso, cancelIso, closeIso, refreshIso, togglePreview, previewOn } from './ui/cmd.js';
-import { makeHero } from './ui/preview.js';
+import { ibtn, withName, showTip, ctxMenu, closeCtx, ctxOpen, flash, setIsoHost, isoOpen, isoTool, isoCmds, pickCmd, okIso, cancelIso, closeIso, refreshIso, togglePreview, previewOn, isoSelChanged } from './ui/cmd.js';
 
 const modules = import.meta.glob('./tools/phase*.js', { eager: true });
 
@@ -37,7 +36,7 @@ const A = app.actions;
 // ---------- شاشة العمل: المساران دائمًا ----------
 const tl = new Timeline($('#timeline'), {
   getProject: () => state.project, getSource: app.getSource, state, player: app.player,
-  onSelect: (sel, live) => { if (!live) renderLayers(); },
+  onSelect: (sel, live) => { if (!live) { if (isoOpen()) isoSelChanged(); renderLayers(); } },
   onCursor: (t) => { state.cursor = t; if (app.player.playing && !app.player.preview) A.play(t); tl.redrawOverlay(); updateTime(); },
   onTrackActivate: (id) => { if (state.project.activeTrackId !== id) { state.project.activeTrackId = id; tl.layout(); renderLayers(); } },
   onMarkerTap: (m) => { state.cursor = m.t; app.emit('selection'); app.selectTab('edit'); app.runTool('marker'); },
@@ -293,7 +292,7 @@ app.showContext = showContext;
 })();
 
 // ---------- صفحة العزل ----------
-setIsoHost({ app, hero: (range) => makeHero(app, range), onChange: () => { syncTop(); setTimeout(() => tl.layout(), 0); } });
+setIsoHost({ app, onChange: () => { syncTop(); setTimeout(() => tl.layout(), 0); } });
 document.addEventListener('iso', (e) => { if (!e.detail) renderToolbar(); });
 
 // ---------- مزامنة الحالة ----------
