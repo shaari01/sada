@@ -8,7 +8,7 @@ async function start(page, secs = 6) {
   await page.goto('./'); await page.waitForFunction(() => window.sada?.project);
   const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-home="newProject"]').click()]);
   await fc.setFiles({ name: 'song.wav', mimeType: 'audio/wav', buffer: testWav(secs) });
-  await page.waitForFunction(() => window.sada.project.tracks.some((t) => t.clips.length));
+  await page.waitForFunction(() => window.sada.project.tracks.some((t) => t.clips.length) && !document.querySelector('dialog[open]'));
   await page.waitForTimeout(150);
   return errors;
 }
