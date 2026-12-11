@@ -285,3 +285,10 @@ dialog .note, .dlg .note { display: none; }
 .rbar-bub { position: absolute; top: -22px; width: 50px; text-align: center; font-size: 11px; background: #000d; color: #fff; border-radius: 6px; padding: 1px 0; direction: rtl; pointer-events: none; }
 .isoctl { min-height: 0; }
 .isocmds { height: 40px; align-items: center; }
+
+/* الفهرس الموحد للأيقونات: كل الأيقونات بيضاء رفيعة، والأداة المختارة وحدها بلون التطبيق */
+.ic { stroke-width: 1.5; }
+:where(:root:not([data-theme="light"])) .ic { color: #fff; }
+:where(:root:not([data-theme="light"])) .ctxm .cmi .ic, :where(:root:not([data-theme="light"])) .hm-row .ic { color: #fff; }
+.ib.on .ic, .ib.sel .ic, .ctxm .cmi.on .ic, .lt.on .ic, .chip.on:has(> .ic) .ic, .seg button.on .ic { color: var(--accent); }
+.chip.on:has(> .ic), .seg button.on:has(> .ic) { background: transparent; color: var(--accent); }
