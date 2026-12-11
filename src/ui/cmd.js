@@ -1,3 +1,4 @@
+import { oneWord } from './uicons.js';
 // نموذج «كلمة» في «نغمة» (التصحيحات الموحّدة §2 و§6 و§8، والرسالة 4 §3):
 // - زر أيقونة فقط (20 بكسل، ومساحة لمس 36): لمسة = الأمر، ضغط مطوّل أو مرور الفأرة = الاسم بكلمة واحدة.
 // - منزلق رفيع آمن للمس، ومنزلقات اللون الثلاثة (اللون، الإشباع، الدرجة).
@@ -11,6 +12,7 @@ import { state, undo, emit } from '../storage/store.js';
 let tipEl = null, tipTimer = 0;
 export function showTip(el, text) {
   hideTip(); if (!text) return;
+  text = oneWord(el, text);
   tipEl = h('div', { class: 'tipb', role: 'tooltip' }, text);
   document.body.append(tipEl);
   const r = el.getBoundingClientRect(), tr = tipEl.getBoundingClientRect();

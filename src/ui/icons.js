@@ -6,6 +6,6 @@ export function icon(name, size = 22) {
   let el;
   if (U[name]) { const w = document.createElement('div'); w.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${U[name]}</svg>`; el = w.firstChild; }
   else el = createElement(I[name] || Circle);
-  el.setAttribute('stroke-width', '1.5'); el.setAttribute('width', size); el.setAttribute('height', size); el.setAttribute('aria-hidden', 'true'); el.classList.add('ic');
+  el.setAttribute('stroke-width', '1.5'); el.setAttribute('data-k', name); el.setAttribute('width', size); el.setAttribute('height', size); el.setAttribute('aria-hidden', 'true'); el.classList.add('ic');
   return el;
 }

@@ -62,3 +62,74 @@ export const U = {
  "Sunset": "<path d=\"M3 5l18 14H3Z\"/>",
  "Repeat2": "<path d=\"M4 12h2l2-6 2 12 2-6\"/><path d=\"M14 12l1.5-3 1.5 6 1.5-3H21\" stroke-dasharray=\"1.5 2\"/>"
 };
+export const N = {
+ "House": "البيت",
+ "FilePlus2": "جديد",
+ "FolderOpen": "فتح",
+ "Save": "حفظ",
+ "SaveAll": "حفظ باسم",
+ "FolderInput": "استيراد",
+ "Download": "تصدير",
+ "LogOut": "إنهاء",
+ "Settings": "إعدادات",
+ "EllipsisVertical": "المزيد",
+ "BookOpen": "دليل",
+ "Keyboard": "اختصارات",
+ "Undo2": "تراجع",
+ "Redo2": "إعادة",
+ "Scissors": "قص",
+ "Copy": "نسخ",
+ "CopyPlus": "تكرار",
+ "ClipboardPaste": "لصق",
+ "Trash2": "حذف",
+ "Plus": "إضافة",
+ "X": "إلغاء",
+ "Check": "تطبيق",
+ "RotateCcw": "إعادة ضبط",
+ "ZoomIn": "تكبير",
+ "ZoomOut": "تصغير",
+ "Maximize2": "ملاءمة",
+ "Search": "عدسة",
+ "CheckCheck": "الكل",
+ "Grid3x3": "شبكة",
+ "Magnet": "التقاط",
+ "Layers": "الطبقات",
+ "SlidersVertical": "ضبط",
+ "Move": "تحريك",
+ "Crop": "قص الإطار",
+ "SquareSplitHorizontal": "تقسيم",
+ "GitFork": "فصل",
+ "Split": "فصل",
+ "Eraser": "ممحاة",
+ "Palette": "لون",
+ "Blend": "مزج",
+ "Spline": "انحناء",
+ "Sparkles": "مؤثرات",
+ "Play": "تشغيل",
+ "Pause": "إيقاف",
+ "Mic": "تسجيل",
+ "ChevronLeft": "السابق",
+ "ChevronRight": "التالي",
+ "Music4": "موسيقى",
+ "Volume2": "صوت",
+ "VolumeX": "كتم",
+ "Gauge": "سرعة",
+ "Metronome": "إيقاع",
+ "Repeat": "تكرار التشغيل",
+ "Clock": "مدة",
+ "Flag": "علامة",
+ "FlipHorizontal2": "عكس",
+ "TrendingUp": "ظهور",
+ "TrendingDown": "تلاش",
+ "Sunset": "تلاش",
+ "Repeat2": "صدى"
+};
+
+// اسم الأداة عند الضغط: كلمة واحدة من الفهرس الموحد، نفسها في كل التطبيقات
+const STOP = new Set(['من', 'إلى', 'الى', 'أو', 'او', 'و', 'في', 'على', 'عن', 'مع', 'ثم', 'كل', 'بعد', 'قبل', 'لـ', 'ب']);
+export function oneWord(el, text = '') {
+  const k = el && el.querySelector ? (el.matches?.('[data-k]') ? el : el.querySelector('[data-k]'))?.getAttribute('data-k') : null;
+  if (k && N[k]) return N[k];
+  const w = String(text || '').replace(/\([^)]*\)|«|»|[.…:،,؟?!]/g, ' ').split(/\s+/).filter((x) => x && !STOP.has(x));
+  return w[0] || text;
+}
