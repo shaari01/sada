@@ -101,7 +101,9 @@ export function hslPicker(value, { oninput, onchange } = {}) {
   const sw = h('button', { type: 'button', class: 'hswatch', 'aria-label': 'اللون', 'data-testid': 'hsl-swatch' });
   const out = (done) => { const hex = hslToHex(c); sw.style.background = hex; paintGrad(); (done ? onchange : oninput)?.(hex); };
   const mk = (k, max, label) => thin({ min: 0, max, step: 1, value: c[k], fmt: () => '', label, testid: 'hsl-' + k, oninput: (v) => { c[k] = v; out(); }, onchange: () => out(true) });
-  const H = mk('h', 360, 'اللون'), S = mk('s', 100, 'الإشباع'), L = mk('l', 100, 'الدرجة');
+  const H = mk('h', 360, 'اللون'), S = mk('s', 100, 'الإشباع');
+  // الدرجة من الفاتح (يمين) إلى القاتم: قيمة المنزلق = 100 − الإضاءة، لتطابق ألوان المسار
+  const L = thin({ min: 0, max: 100, step: 1, value: 100 - c.l, fmt: () => '', label: 'الدرجة', testid: 'hsl-l', oninput: (v) => { c.l = 100 - v; out(); }, onchange: () => out(true) });
   const rail = (row, css) => { row.querySelector('.ttrack').classList.add('grad'); row.querySelector('.trail').style.background = css; };
   function paintGrad() {
     const hues = Array.from({ length: 7 }, (_, i) => `hsl(${i * 60} 100% 50%)`).join(',');
@@ -114,7 +116,7 @@ export function hslPicker(value, { oninput, onchange } = {}) {
     if (document.documentElement.dataset.ui !== 'laptop') return; // في الجوال لا يفتح شيئًا
     const inp = h('input', { class: 'hexin', value: hslToHex(c), dir: 'ltr', maxlength: 7, 'data-testid': 'hsl-hex' });
     sw.replaceWith(inp); inp.focus(); inp.select();
-    const fin = () => { if (!inp.isConnected) return; inp.replaceWith(sw); if (/^#?[0-9a-f]{6}$/i.test(inp.value.trim())) { Object.assign(c, hexToHsl(inp.value.trim())); H._paint(c.h); S._paint(c.s); L._paint(c.l); out(true); } };
+    const fin = () => { if (!inp.isConnected) return; inp.replaceWith(sw); if (/^#?[0-9a-f]{6}$/i.test(inp.value.trim())) { Object.assign(c, hexToHsl(inp.value.trim())); H._paint(c.h); S._paint(c.s); L._paint(100 - c.l); out(true); } };
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') fin(); if (e.key === 'Escape') inp.replaceWith(sw); });
     inp.addEventListener('blur', fin);
   };
