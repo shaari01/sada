@@ -6,7 +6,6 @@ import { newProject, newTrack, projectDuration } from '../core/project.js';
 import { audioCtx } from '../audio/engine.js';
 import { UI_MODES, uiChoice, setUIChoice, themeChoice, setTheme } from './layout.js';
 import { HOME_ITEMS } from './toolmap.js';
-import { ctxMenu } from './cmd.js';
 
 export const APP_NAME = 'نغمة';
 
@@ -23,6 +22,9 @@ export function goFullscreen() {
   if (m !== 'mobile' || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
   document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
 }
+const PINS = 'sada.pinnedProjects';
+const getPins = () => { try { return JSON.parse(localStorage.getItem(PINS) || '[]'); } catch { return []; } };
+const setPins = (a) => { try { localStorage.setItem(PINS, JSON.stringify(a)); } catch {} };
 const fresh = () => { const p = newProject('مشروع جديد', audioCtx().sampleRate); p.tracks.push(newTrack(1)); return p; };
 
 export function setupHome(app) {
@@ -41,19 +43,26 @@ export function setupHome(app) {
     await saveNow().catch(() => {});
     const list = await listProjects().catch(() => []);
     const hasWork = state.project?.tracks.some((t) => t.clips.length);
+    const pins = getPins();
+    list.sort((a, b) => (pins.includes(b.id) - pins.includes(a.id)));
     const card = (it) => {
-      const more = h('button', { type: 'button', class: 'pc-more', 'aria-label': 'خيارات', onclick: (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect();
-        ctxMenu(r.left, r.bottom + 40, [{ id: 'del', icon: 'Trash2', label: 'حذف', danger: true, run: async () => {
-          if (!(await confirmDlg('حذف', `«${it.name}»`, 'احذف'))) return;
-          if (it.id === state.project?.id) setProject(fresh());
-          await deleteProject(it.id); render();
-        } }]); } }, icon('EllipsisVertical', 16));
-      return h('div', { class: 'pc', 'data-project': it.name },
-        h('button', { type: 'button', class: 'pc-open', onclick: async () => { app.player.stop(); if (it.id !== state.project?.id) await loadProject(it.id); enter(); } },
-          thumbCanvas(it.thumb), h('b', {}, it.name), h('small', {}, new Date(it.updated).toLocaleDateString('ar'))), more);
+      const pinned = pins.includes(it.id);
+      const open = async () => { app.player.stop(); if (it.id !== state.project?.id) await loadProject(it.id); enter(); };
+      const act = (ic, label, cls, fn) => h('button', { type: 'button', class: 'pc-act ' + cls + (cls === 'pc-pin' && pinned ? ' on' : ''), 'aria-label': label, title: label, 'data-testid': cls, onclick: (e) => { e.stopPropagation(); fn(); } }, icon(ic, 18));
+      return h('div', { class: 'pc' + (pinned ? ' pinned' : ''), 'data-project': it.name },
+        h('button', { type: 'button', class: 'pc-open', onclick: open },
+          thumbCanvas(it.thumb), h('b', {}, it.name), h('small', {}, new Date(it.updated).toLocaleDateString('ar'))),
+        h('div', { class: 'pc-acts' },
+          act('pin', pinned ? 'إلغاء التثبيت' : 'تثبيت', 'pc-pin', () => { const p2 = getPins().filter((x) => x !== it.id); if (!pinned) p2.unshift(it.id); setPins(p2); render(); }),
+          act('open', 'فتح', 'pc-go', open),
+          act('trash', 'حذف', 'pc-del', async () => {
+            if (!(await confirmDlg('حذف', `«${it.name}»`, 'احذف'))) return;
+            if (it.id === state.project?.id) setProject(fresh());
+            await deleteProject(it.id); setPins(getPins().filter((x) => x !== it.id)); render();
+          })));
     };
     root.replaceChildren(h('div', { class: 'home-in' },
-      h('div', { class: 'hm-head' }, hasWork ? h('button', { type: 'button', class: 'ib', 'aria-label': 'رجوع', 'data-home': 'back', onclick: enter }, icon('X', 20)) : null),
+      h('div', { class: 'hm-head' }, h('div', { class: 'hm-brand' }, h('img', { src: './icons/icon-192.png', width: 32, height: 32, alt: '' }), h('h1', {}, APP_NAME)), h('span', { class: 'hm-sp' }), hasWork ? h('button', { type: 'button', class: 'ib', 'aria-label': 'رجوع', 'data-home': 'back', onclick: enter }, icon('X', 20)) : null),
       h('nav', { class: 'hm-rows' }, ...HOME_ITEMS.map((it) => h('button', { type: 'button', class: 'hm-row', 'data-home': it.id, onclick: () => RUN[it.id]() }, icon(it.icon, 20), h('span', {}, it.label)))),
       list.length ? h('div', { class: 'pc-grid' }, ...list.slice(0, 30).map(card)) : null));
   }

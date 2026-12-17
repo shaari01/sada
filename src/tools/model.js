@@ -222,9 +222,10 @@ export function setup(app) {
 
   // ======================= مسار =======================
   iso('add', () => ({ cmds: () => [
-    C('add', 'empty', { run: () => A.addTrack() }),
     C('add', 'file', { run: () => { closeIso(); A.importTrack(); } }),
-    C('add', 'rec', { run: () => { closeIso(); A.record(); } })] }));
+    C('add', 'studio', { run: () => { closeIso(); A.importStudio(); } }),
+    C('add', 'rec', { run: () => { closeIso(); A.record(); } }),
+    C('add', 'empty', { run: () => A.addTrack() })] }));
   const duckEnvFor = (pp, main, P) => { const mt = getTrack(pp, main); const end = trackEnd(mt); if (!end) return null; const pcm = renderTrack(mt, 0, end, app.getSource, pp.sampleRate, { channels: 1 }); return duckEnvelope(voiceActivity(pcm.channels[0], pcm.sampleRate, { sens: P.sens / 100 }), { level: P.lvl / 100, attack: 0.3, release: 0.7 }); };
   const applyMain = (pp, P) => { const env = duckEnvFor(pp, P.main, P); for (const t of pp.tracks) { if (t.id === P.main) t.role = 'main'; else { t.role = 'bg'; if (env) t.envelope = env.map((x) => ({ ...x })); } } };
   iso('mainBg', () => {

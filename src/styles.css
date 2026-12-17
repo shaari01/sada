@@ -292,3 +292,24 @@ dialog .note, .dlg .note { display: none; }
 :where(:root:not([data-theme="light"])) .ctxm .cmi .ic, :where(:root:not([data-theme="light"])) .hm-row .ic { color: #fff; }
 .ib.on .ic, .ib.sel .ic, .ctxm .cmi.on .ic, .lt.on .ic, .chip.on:has(> .ic) .ic, .seg button.on .ic { color: var(--accent); }
 .chip.on:has(> .ic), .seg button.on:has(> .ic) { background: transparent; color: var(--accent); }
+
+/* ———— التعديلات العامة (2026/12/17) ———— */
+.hm-head { align-items: center; gap: 8px; }
+.hm-head .hm-sp { flex: 1; order: 2; }
+.hm-head .hm-brand { order: 3; display: flex; align-items: center; gap: 8px; direction: rtl; }
+.hm-brand img { border-radius: 8px; }
+.hm-brand h1 { margin: 0; font-size: 20px; font-weight: 700; }
+.pc-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+:root[data-ui="mobile"] .pc-grid { grid-template-columns: repeat(3, 1fr); }
+.pc-open { padding-bottom: 2px; }
+.pc-open b { font-size: 12px; padding: 4px 8px 0; }
+.pc-open small { font-size: 10px; padding: 0 8px; }
+.pc-wave { width: 100%; height: auto; }
+.pc-acts { display: flex; justify-content: space-around; padding: 2px 2px 4px; }
+.pc-act { width: 32px; height: 32px; border: 0; border-radius: 9px; background: none; color: var(--text); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.pc-act:active, .pc-act:hover { background: var(--line); }
+.pc-act.on { color: #4FC3F7; }
+.pc-act.pc-del { color: #ff6b6b; }
+/* منزلقات اللون الثلاثة متباعدة */
+.hsl-rows { gap: 14px; padding: 6px 0; }
+.hsl .thin { height: 26px; }

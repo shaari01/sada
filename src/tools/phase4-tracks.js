@@ -21,6 +21,8 @@ export function crossfadeClips(track, clipId, len) {
 export function setup(app) {
   const { state } = app; const A = app.actions;
   A.addTrack = () => { app.commit('مسار جديد', (p) => { const t = newTrack(p.tracks.length); p.tracks.push(t); p.activeTrackId = t.id; }); if (app.view !== 'multi') app.setView('multi'); };
+  // استوديو: نوع «صوت/فيديو» فقط حتى يفتح الجوال معرض الوسائط بدل متصفح الملفات
+  A.importStudio = () => { const inp = document.getElementById('fileInput'); const old = inp.accept; inp.accept = 'audio/*,video/*'; app._importNewTrack = true; if (app.view !== 'multi') app.setView('multi'); inp.click(); setTimeout(() => { inp.accept = old; }, 1000); };
   A.importTrack = () => { app._importNewTrack = true; if (app.view !== 'multi') app.setView('multi'); document.getElementById('fileInput').click(); };
   A.moveTool = () => { app.timeline.tool = app.timeline.tool === 'move' ? 'select' : 'move'; if (app.view !== 'multi') app.setView('multi'); app.timeline.redraw(); app.renderToolbar(); if (app.timeline.tool === 'move') toast('اسحب أي مقطع لتحريكه زمنيًا أو إلى مسار آخر'); };
   A.moveClip = (clipId, start, trackId) => {
